@@ -23,6 +23,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use crate::bridge::AppState;
+use crate::keys;
 use crate::win;
 
 #[derive(Clone)]
@@ -156,7 +157,8 @@ fn vk_from_name(name: &str) -> Option<i32> {
     let vk = match lower.as_str() {
         "shift" => 0x10,
         "ctrl" | "control" => 0x11,
-        "alt" => 0x12,
+        "alt" | "option" => 0x12,
+        "cmd" | "win" => 0x5B,
         "space" => 0x20,
         "esc" | "escape" => 0x1B,
         "enter" | "return" => 0x0D,
@@ -202,7 +204,7 @@ fn label_for(vk: i32) -> String {
         0x11 => "ctrl".into(),
         0x12 => "alt".into(),
         0x1B => "esc".into(),
-        _ => win::vk_name(vk)
+        _ => keys::vk_name(vk)
             .map(str::to_string)
             .unwrap_or_else(|| format!("0x{vk:x}"))
             .to_ascii_lowercase(),
@@ -238,7 +240,7 @@ fn capture_inner() -> Option<String> {
     let mut last_press: Option<Instant> = None;
 
     while start.elapsed() < Duration::from_secs(8) {
-        for &vk in win::CAPTURE_VKS {
+        for &vk in keys::CAPTURE_VKS {
             if win::is_vk_pressed(vk) && !captured.contains(&vk) {
                 captured.push(vk);
                 last_press = Some(Instant::now());
