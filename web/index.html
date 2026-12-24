@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>astra</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <!-- Custom UI: background layers sit inside the rounded shell, so the window corner is truly transparent. -->
+  <canvas id="sky" width="980" height="680"></canvas>
+  <div class="ambient"></div>
+  <div class="bgImage" id="bgImage"></div>
+
+  <div class="scrollArea" id="scrollArea">
+    <div class="pageWrap" id="page"></div>
+  </div>
+
+  <div class="topChrome pywebview-drag-region">
+    <div class="brandPill" data-go="home">
+      <span id="brandLogo"></span>
+      <span class="title">astra</span>
+      <span class="slash" id="brandSlash">/</span>
+      <span class="tabname" id="tabName">Home</span>
+    </div>
+    <div class="dragSpace pywebview-drag-region"></div>
+    <button class="statusBtn" id="statusBtn" data-status>
+      <span class="clickTicks" id="clickTicks"><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="cps idle" id="statusText">Idle</span>
+      <span class="kbd" id="statusKbd">F6</span>
+    </button>
+    <div class="winDots" id="winDots">
+      <button class="dot" data-win="min" title="Minimize"><span class="sym" data-winicon="minus"></span></button>
+      <button class="dot close" data-win="close" title="Close"><span class="sym" data-winicon="xmark"></span></button>
+    </div>
+  </div>
+
+  <div class="dockWrap">
+    <div class="dock" id="dock"><div class="dockPill" id="dockPill"></div><div class="dockTip" id="dockTip"></div></div>
+  </div>
+</div>
+<div class="rbxModal" id="rbxModal" aria-hidden="true">
+  <div class="rbxModalScrim"></div>
+  <div class="rbxModalCard" role="dialog" aria-modal="true" aria-labelledby="rbxModalTitle">
+    <div class="rbxModalBadge">!</div>
+    <div class="rbxModalTitle" id="rbxModalTitle">Roblox is open</div>
+    <div class="rbxModalText">Roblox must close first so the new FastFlags can be applied. Close it and apply now?</div>
+    <div class="rbxModalActions">
+      <button class="btn flow" id="rbxModalCancel" type="button">Cancel</button>
+      <button class="btn solid" id="rbxModalConfirm" type="button"><span class="shine"></span>Close and apply</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

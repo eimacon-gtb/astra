@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Astra Setup</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="installer.css">
+</head>
+<body>
+<div class="app setupApp">
+  <canvas id="sky" width="760" height="560"></canvas>
+  <div class="ambient"></div>
+
+  <div class="topChrome pywebview-drag-region">
+    <div class="brandPill">
+      <span id="brandLogo"></span>
+      <span class="title">astra</span>
+      <span class="slash">/</span>
+      <span class="tabname" id="tabName">Setup</span>
+    </div>
+    <div class="dragSpace pywebview-drag-region"></div>
+    <div class="winDots" id="winDots">
+      <button class="dot" data-win="min" title="Minimize"><span class="sym" data-winicon="minus"></span></button>
+      <button class="dot close" data-win="close" title="Close"><span class="sym" data-winicon="xmark"></span></button>
+    </div>
+  </div>
+
+  <!-- Welcome -->
+  <section class="view" id="viewWelcome">
+    <div class="stageWrap" id="stageWelcome"></div>
+    <h1 class="setupTitle"><span class="metal">Install Astra</span></h1>
+    <p class="setupSub">Installs Astra for this user.</p>
+    <div class="setupActions">
+      <button class="btn solid big" id="btnInstall"><span class="shine"></span>Install Astra</button>
+      <button class="btn flow big" id="btnCancel">Cancel</button>
+    </div>
+    <div class="setupPath" id="pathWelcome"></div>
+  </section>
+
+  <!-- Installing -->
+  <section class="view" id="viewInstalling">
+    <div class="stageWrap" id="stageInstalling"></div>
+    <h1 class="setupTitle small"><span class="metal">Installing Astra</span></h1>
+    <p class="setupSub">This takes a few seconds.</p>
+    <div class="progressWrap">
+      <div class="progressHead"><span id="installLabel">Preparing…</span><span class="pct" id="installPct">0%</span></div>
+      <div class="progressBar"><div class="progressFill" id="installFill"></div></div>
+    </div>
+    <div class="steps" id="installSteps">
+      <div class="step"><span class="dot"></span><span>Closing Astra and preparing files</span></div>
+      <div class="step"><span class="dot"></span><span>Copying app files</span></div>
+      <div class="step"><span class="dot"></span><span>Creating shortcuts and registering with Windows</span></div>
+      <div class="step"><span class="dot"></span><span>Finishing up</span></div>
+    </div>
+  </section>
+
+  <!-- Installed -->
+  <section class="view" id="viewDone">
+    <div class="stageWrap" id="stageDone"></div>
+    <h1 class="setupTitle"><span class="metal">Astra is installed</span></h1>
+    <p class="setupSub">Astra is ready to use.</p>
+    <div class="setupActions">
+      <button class="btn solid big" id="btnLaunch"><span class="shine"></span>Launch Astra</button>
+      <button class="btn flow big" id="btnFinish">Finish</button>
+    </div>
+    <div class="setupPath" id="pathDone"></div>
+  </section>
+
+  <!-- Uninstall -->
+  <section class="view" id="viewUninstall">
+    <div class="stageWrap" id="stageUninstall"></div>
+    <h1 class="setupTitle"><span class="metal">Uninstall Astra</span></h1>
+    <p class="setupSub">This removes Astra and its shortcuts from this PC.</p>
+    <div class="setupCard">
+      <div class="siteRow">
+        <div class="info">
+          <div class="title">Also remove my settings and profiles</div>
+          <div class="detail">Config, profiles and custom background in AppData\Roaming\Astra</div>
+        </div>
+        <div class="trailing"><button class="switch" id="swRemoveData" aria-pressed="false"><span class="knob"></span></button></div>
+      </div>
+    </div>
+    <div class="setupActions">
+      <button class="btn solid big" id="btnUninstall"><span class="shine"></span>Uninstall Astra</button>
+      <button class="btn flow big" id="btnKeep">Keep Astra</button>
+    </div>
+    <div class="setupPath" id="pathUninstall"></div>
+  </section>
+
+  <!-- Removing -->
+  <section class="view" id="viewRemoving">
+    <div class="stageWrap" id="stageRemoving"></div>
+    <h1 class="setupTitle small"><span class="metal">Removing Astra</span></h1>
+    <p class="setupSub">This takes a few seconds.</p>
+    <div class="progressWrap">
+      <div class="progressHead"><span id="removeLabel">Closing Astra…</span><span class="pct" id="removePct">0%</span></div>
+      <div class="progressBar"><div class="progressFill" id="removeFill"></div></div>
+    </div>
+    <div class="steps" id="removeSteps">
+      <div class="step"><span class="dot"></span><span>Closing Astra</span></div>
+      <div class="step"><span class="dot"></span><span>Removing shortcuts and startup entry</span></div>
+      <div class="step"><span class="dot"></span><span>Deleting app files</span></div>
+      <div class="step"><span class="dot"></span><span>Finishing up</span></div>
+    </div>
+  </section>
+
+  <!-- Removed -->
+  <section class="view" id="viewRemoved">
+    <div class="stageWrap" id="stageRemoved"></div>
+    <h1 class="setupTitle"><span class="metal">Astra was removed</span></h1>
+    <p class="setupSub" id="removedSub">Astra and its shortcuts are gone from this PC.</p>
+    <div class="setupActions">
+      <button class="btn solid big" id="btnRemovedClose"><span class="shine"></span>Close</button>
+    </div>
+  </section>
+
+  <!-- Error -->
+  <section class="view" id="viewError">
+    <div class="stageWrap" id="stageError"></div>
+    <h1 class="setupTitle"><span class="metal">Setup stopped</span></h1>
+    <p class="setupSub" id="errorText">Something went wrong.</p>
+    <div class="setupActions">
+      <button class="btn solid big" id="btnRetry"><span class="shine"></span>Try again</button>
+      <button class="btn flow big" id="btnErrorClose">Close</button>
+    </div>
+  </section>
+</div>
+<script src="installer.js"></script>
+</body>
+</html>
