@@ -1,4 +1,4 @@
-# ![Astra](assets/astra-256.png) Astra
+<h1><img src="assets/astra-256.png" width="40" alt="Astra logo"> Astra</h1>
 
 Astra is an open source autoclicker for Roblox BedWars. It is a small Windows desktop app. The code is public so anyone can read it. There is no hidden code. It is not malware.
 
@@ -21,6 +21,8 @@ cargo build --release
 ```
 
 The app is `Astra.exe`. The installer is `AstraSetup.exe`.
+
+Prebuilt builds are available in our Discord server. If you think those builds have malware, you can build your own from this source code.
 
 ## Open source
 
