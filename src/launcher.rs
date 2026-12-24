@@ -4,20 +4,25 @@
 //! manifests, the Epic manifests, and the local Roblox install, and it never
 //! starts a launcher just to ask what exists. Nothing here needs elevation.
 //!
-//! Launching goes through `ShellExecuteW`, so the registered protocol handler
+//! Launching goes through `ShellExecuteW` (or `open` on macOS), so the registered protocol handler
 //! decides what happens (`roblox://`, `steam://`, `com.epicgames.launcher://`).
 //! Only those three schemes are accepted — a hand-edited config cannot use this
 //! to run an arbitrary shell protocol.
 
 use std::ffi::OsStr;
+#[cfg(windows)]
 use std::os::windows::ffi::OsStrExt;
+#[cfg(windows)]
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
+#[cfg(windows)]
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
+#[cfg(windows)]
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
+#[cfg(windows)]
 use crate::system::CREATE_NO_WINDOW;
 
 /// BedWars by Easy.gg — the experience the Launch tab offers directly.
@@ -53,10 +58,17 @@ pub fn detect() -> Value {
     json!({ "ok": true, "items": items, "roblox": roblox_installed() })
 }
 
+#[cfg(target_os = "macos")]
+fn roblox_installed() -> bool {
+    crate::system::roblox_version_dir().is_some()
+}
+
+#[cfg(windows)]
 fn roblox_installed() -> bool {
     crate::system::roblox_version_dir().is_some() || protocol_installed("roblox")
 }
 
+#[cfg(windows)]
 /// Is a URL protocol registered for the current user or machine?
 fn protocol_installed(scheme: &str) -> bool {
     let key = format!(r"HKCU\Software\Classes\{scheme}");
@@ -70,6 +82,7 @@ fn protocol_installed(scheme: &str) -> bool {
         .unwrap_or(false)
 }
 
+#[cfg(windows)]
 fn registry_value(key: &str, name: &str) -> Option<String> {
     let out = std::process::Command::new("reg.exe")
         .args(["query", key, "/v", name])
@@ -99,6 +112,12 @@ fn registry_value(key: &str, name: &str) -> Option<String> {
     None
 }
 
+#[cfg(target_os = "macos")]
+fn steam_roots() -> Vec<PathBuf> {
+    vec![crate::paths::home_dir().join("Library/Application Support/Steam")]
+}
+
+#[cfg(windows)]
 /// Steam root candidates, whether or not Steam has been run.
 fn steam_roots() -> Vec<PathBuf> {
     let mut roots: Vec<PathBuf> = Vec::new();
@@ -219,6 +238,10 @@ fn steam_games() -> Vec<Value> {
 }
 
 fn epic_games() -> Vec<Value> {
+    #[cfg(target_os = "macos")]
+    let manifests = crate::paths::home_dir()
+        .join("Library/Application Support/Epic/EpicGamesLauncher/Data/Manifests");
+    #[cfg(windows)]
     let manifests = PathBuf::from(r"C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests");
     let Ok(entries) = std::fs::read_dir(&manifests) else {
         return Vec::new();
@@ -258,6 +281,18 @@ fn epic_games() -> Vec<Value> {
     items
 }
 
+/// `open` exits non-zero when nothing handles the link or file.
+#[cfg(target_os = "macos")]
+fn shell_open(target: &str) -> bool {
+    std::process::Command::new("/usr/bin/open")
+        .arg(target)
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+#[cfg(windows)]
 fn shell_open(target: &str) -> bool {
     let operation: Vec<u16> = OsStr::new("open")
         .encode_wide()
@@ -283,6 +318,11 @@ fn shell_open(target: &str) -> bool {
     result as isize > 32
 }
 
+/// A `.app` is a folder, so `is_file` alone would reject every Mac app.
+fn is_app_bundle(target: &str) -> bool {
+    cfg!(target_os = "macos") && target.ends_with(".app") && Path::new(target).is_dir()
+}
+
 /// Launch one entry produced by `detect` (or a custom exe).
 pub fn launch(kind: &str, target: &str) -> Value {
     let target = target.trim();
@@ -292,7 +332,7 @@ pub fn launch(kind: &str, target: &str) -> Value {
 
     match kind {
         "exe" => {
-            if !Path::new(target).is_file() {
+            if !(Path::new(target).is_file() || is_app_bundle(target)) {
                 return json!({
                     "ok": false,
                     "message": format!("{target} is not there any more. Re-add the game."),
@@ -301,7 +341,7 @@ pub fn launch(kind: &str, target: &str) -> Value {
             if shell_open(target) {
                 json!({ "ok": true, "message": "Launching…" })
             } else {
-                json!({ "ok": false, "message": "Windows could not start that file." })
+                json!({ "ok": false, "message": "That file could not be started." })
             }
         }
         "uri" => {
