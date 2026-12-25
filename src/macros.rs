@@ -155,6 +155,8 @@ pub fn parse_hotkey(spec: &str) -> Option<Vec<i32>> {
 fn vk_from_name(name: &str) -> Option<i32> {
     let lower = name.trim().to_ascii_lowercase().replace(' ', "");
     let vk = match lower.as_str() {
+        "mouse4" | "mousebutton4" | "xbutton1" | "xb1" | "back" => 0x05,
+        "mouse5" | "mousebutton5" | "xbutton2" | "xb2" | "forward" => 0x06,
         "shift" => 0x10,
         "ctrl" | "control" => 0x11,
         "alt" | "option" => 0x12,

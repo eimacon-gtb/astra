@@ -29,6 +29,7 @@ pub fn defaults() -> Value {
             "font": 0,
             "bg": 0,
             "compact": false,
+            "minimal": false,
             "max_cps": 100.0,
             "dpi": 1,
             "profile": 0,

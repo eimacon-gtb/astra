@@ -81,8 +81,8 @@ const Mu = { playing: false, track: 0, vol: 60, shuffle: false, loop: false, sta
 const St = {
   theme: 0, font: 0, bg: 0, limit: 100, login: false, hidden: false, profile: 0,
   profiles: [], profileNames: [], confirmReset: false,
-  compact: false, auto: false, checking: false, checked: false, newName: '',
-  version: '0.1.0',
+  compact: false, minimal: false, auto: false, checking: false, checked: false, newName: '',
+  version: '0.1.1',
 };
 const Act = { busy: {}, done: {} };
 const ACTIONS = {
@@ -163,7 +163,7 @@ function toast(msg) {
   clearTimeout(_toastTimer);
   _toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
 }
-function cpsText() { return M.cps === Math.round(M.cps) ? M.cps.toFixed(0) : M.cps.toFixed(2); }
+function cpsText() { return M.cps.toFixed(2); }
 function mmss(s) { return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
 function pop(d = 0) { return `class="pop" style="transition-delay:${d}s"`; }
 function noise(i) {
@@ -380,14 +380,18 @@ function slidePills(g, act) {
 }
 
 /* Slider: title, value pill on the right, slider underneath. */
-function sliderRow(id, title, detail, value, range, step, unit, decimals) {
+function sliderRow(id, title, detail, value, range, step, unit, decimals, editable) {
   const d = decimals || 0;
   const k = Math.max(0, Math.min(1, (value - range[0]) / (range[1] - range[0])));
   const kk = +k.toFixed(4);
+  const text = Number(value).toFixed(d);
+  const valueHtml = editable
+    ? `<div class="editField"><div class="editDisplay" id="${id}ValueDisplay">${text}</div><input class="editInput" id="${id}ValueInput" data-edit="${id}" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${text}" /></div>${unit ? `<span class="unit">${unit}</span>` : ''}`
+    : `<span class="num">${text}</span>${unit ? `<span class="unit">${unit}</span>` : ''}`;
   return `<div class="sliderRow" data-slider="${id}">
     <div class="head">
       <div class="info"><div class="title">${title}</div>${detail ? `<div class="detail">${detail}</div>` : ''}</div>
-      <div class="valueBox"><span class="num">${Number(value).toFixed(d)}</span>${unit ? `<span class="unit">${unit}</span>` : ''}</div>
+      <div class="valueBox${editable ? ' editValue' : ''}">${valueHtml}</div>
     </div>
     <div class="sliderTrack"><div class="track"></div>
       <div class="fill" style="width:calc(9px + (100% - 18px) * ${kk})"></div>
@@ -486,7 +490,7 @@ function pageHome() {
       ${popBtn('homeStart', M.running ? 'Stop clicker' : 'Start clicker', 'data-toggle-run')}
       ${flowBtn('Clicker settings', 'data-go="clicker"')}
     </div>
-    ${sliderRow('cps', 'Rate', null, M.cps, [1, St.limit], 0.25, 'CPS', 2)}`;
+    ${sliderRow('cps', 'Rate', null, M.cps, [1, St.limit], 0.01, 'CPS', 2)}`;
   const gameModeDetail = `
     <div class="featureBtns">${flowBtn('Open Tweaks', 'data-go="performance"')}</div>`;
   const macDetail = `
@@ -554,14 +558,14 @@ function pageClicker() {
     ${rowGroup('Activation', [
       siteRow('Trigger', M.mode === 0 ? 'Press once to start, again to stop' : 'Clicks while the key is held',
         optionPills('mode', ['Toggle', 'Hold'], M.mode), 'triggerDetail'),
-      siteRow('Keybind', M.recording ? 'Press a key or combo. Esc cancels.' : IS_MAC ? 'On a Mac keyboard, hold fn for F1 to F12' : null, bindPill('bind', M.bind, M.recording)),
-      siteRow('Panic key', M.recordingPanic ? 'Press a key or combo. Esc cancels.' : 'Stops clicking instantly', bindPill('panic', M.panic, M.recordingPanic)),
+      siteRow('Keybind', M.recording ? 'Press a key, mouse side button or combo. Esc cancels.' : IS_MAC ? 'On a Mac keyboard, hold fn for F1 to F12' : null, bindPill('bind', M.bind, M.recording)),
+      siteRow('Panic key', M.recordingPanic ? 'Press a key, mouse side button or combo. Esc cancels.' : 'Stops clicking instantly', bindPill('panic', M.panic, M.recordingPanic)),
     ])}
   </div>
   <div ${pop(0.12)}>
     ${rowGroup('Clicking', [
-      sliderRow('cps', 'Rate', null, M.cps, [1, St.limit], 0.25, 'CPS', 2),
-      sliderRow('duty', 'Click duty cycle', 'How long each click is held', M.duty, [5, 95], 1, '%', 0),
+      sliderRow('cps', 'Rate', null, M.cps, [1, St.limit], 0.01, 'CPS', 2, true),
+      sliderRow('duty', 'Click duty cycle', 'How long each click is held', M.duty, [5, 95], 0.01, '%', 2, true),
       siteRow('Mouse button', null, optionPills('button', ['Left', 'Right', 'Middle'], M.button)),
       `<div class="pickWrap">${mousePicker()}</div>`,
       siteRow('Clicking accuracy', ACCURACY_DESC[M.accuracyMode], optionPills('accuracyMode', ['Normal', 'Ultimate'], M.accuracyMode === 'ultimate' ? 1 : 0), 'accuracyDetail'),
@@ -582,13 +586,13 @@ function pageGen() {
         </div>
         <div class="genSlot">
           <span class="genSlotLabel">CDC</span>
-          <span class="genSlotValue${G.rolling ? ' rolling' : ''}" id="genCdc">${G.cdc}%</span>
+          <span class="genSlotValue${G.rolling ? ' rolling' : ''}" id="genCdc">${G.cdc.toFixed(2)}%</span>
         </div>
       </div>
       <div class="rangeWrap" id="genRange">${rangeBar(G.lo, G.hi, G.cps, GEN_SCALE)}</div>
       <div class="rangeLabels"><span id="genLo">${G.lo.toFixed(2)} CPS</span><span id="genHi">${G.hi.toFixed(2)} CPS</span></div>
       <div class="rangeWrap" id="genCdcRange">${rangeBar(G.cdcLo, G.cdcHi, G.cdc, CDC_SCALE)}</div>
-      <div class="rangeLabels"><span id="genCdcLo">${G.cdcLo}%</span><span id="genCdcHi">${G.cdcHi}%</span></div>
+      <div class="rangeLabels"><span id="genCdcLo">${G.cdcLo.toFixed(2)}%</span><span id="genCdcHi">${G.cdcHi.toFixed(2)}%</span></div>
       <div class="btns">
         <button class="btn solid" id="genRoll" data-gen="roll"${G.rolling ? ' disabled' : ''}><span class="shine"></span>${G.rolling ? 'Rolling…' : 'Generate'}</button>
         <button class="btn flow" data-gen="apply">${G.applied ? 'Applied' : 'Apply'}</button>
@@ -599,12 +603,12 @@ function pageGen() {
     ${rowGroup('Range', [
       sliderRow('lo', 'Lowest CPS', null, G.lo, GEN_SCALE, 0.01, 'CPS', 2),
       sliderRow('hi', 'Highest CPS', null, G.hi, GEN_SCALE, 0.01, 'CPS', 2),
-      sliderRow('cdcLo', 'Lowest CDC', null, G.cdcLo, CDC_SCALE, 1, '%', 0),
-      sliderRow('cdcHi', 'Highest CDC', null, G.cdcHi, CDC_SCALE, 1, '%', 0),
+      sliderRow('cdcLo', 'Lowest CDC', null, G.cdcLo, CDC_SCALE, 0.01, '%', 2),
+      sliderRow('cdcHi', 'Highest CDC', null, G.cdcHi, CDC_SCALE, 0.01, '%', 2),
     ])}
   </div>
   ${G.history.length ? `<div class="pop in noanim">${rowGroup('Recent', [
-    `<div class="histRow">${G.history.map((h, i) => `<button class="pill histBtn" data-hist="${i}">${h.cps.toFixed(2)} CPS · ${h.cdc}%</button>`).join('')}</div>`,
+    `<div class="histRow">${G.history.map((h, i) => `<button class="pill histBtn" data-hist="${i}">${h.cps.toFixed(2)} CPS · ${h.cdc.toFixed(2)}%</button>`).join('')}</div>`,
   ])}</div>` : ''}`;
 }
 
@@ -837,7 +841,7 @@ function pageMacros() {
   <div ${pop(0.08)}>
     ${rowGroup(`${kits[sel]} Macro`, [
       switchRow('macOn', 'Enabled', Mac.on[sel]),
-      siteRow('Hotkey', Mac.recording === sel ? 'Press any key. Esc cancels.' : null, bindPill('macro', Mac.keys[sel], Mac.recording === sel)),
+      siteRow('Hotkey', Mac.recording === sel ? 'Press any key or mouse side button. Esc cancels.' : null, bindPill('macro', Mac.keys[sel], Mac.recording === sel)),
       siteRow('Activation mode', Mac.modes[sel] === 0 ? 'Press once to run' : 'Runs while held',
         optionPills('macMode', ['Toggle', 'Hold'], Mac.modes[sel]), 'macModeDetail'),
     ])}
@@ -870,6 +874,7 @@ function pageSettings() {
       siteRow('Interface font', null, optionPills('font', ['Satoshi', 'System', 'Mono'], St.font)),
       siteRow('Custom background', null, `<div style="display:flex;gap:8px;align-items:center">${optionPills('bg', ['Stars', 'Plain', 'Image'], St.bg)}<span id="chooseBg" class="${St.bg === 2 ? '' : 'hidden'}">${flowBtn('Choose…', 'data-choosebg')}</span></div>`),
       switchRow('compact', 'Compact dock', St.compact, 'Icons only in the bottom bar'),
+      switchRow('minimal', 'Minimal mode', St.minimal, 'Only show the Autoclicker and Settings tabs'),
     ])}
     ${rowGroup('Autoclicker limit', [
       sliderRow('limit', 'Max CPS', "The rate slider can't go above this", St.limit, [5, 400], 1, 'CPS', 0),
@@ -892,6 +897,7 @@ function pageSettings() {
       siteRow('Version', null, `<span class="rowVal">${St.version}</span>`),
     ])}
     ${rowGroup('Release notes', [
+      note('0.1.1', 'Minimal mode, exact CPS and CDC input with 2 decimals, and mouse side buttons as hotkeys.'),
       note('0.1.0', 'First preview: autoclicker, ms gen, tweaks, SOCD, kit macros, music player.'),
     ])}
   </div>`;
@@ -908,9 +914,9 @@ function pageAbout() {
   </div>
   <div ${pop(0.05)}>
     ${rowGroup('Version info', [
-      siteRow('Version', null, '<span class="rowVal">0.1.0 (preview)</span>'),
+      siteRow('Version', null, '<span class="rowVal">0.1.1 (preview)</span>'),
       siteRow('Channel', null, '<span class="rowVal">Stable</span>'),
-      siteRow('Built', null, '<span class="rowVal">19 December 2026</span>'),
+      siteRow('Built', null, '<span class="rowVal">25 December 2026</span>'),
     ])}
     ${rowGroup('Credits', [
       siteRow('Design and development', null, '<span class="rowVal">astra team</span>'),
@@ -927,12 +933,12 @@ const PAGES = {
 
 /* ============================== Sliders (SiteSlider) ============================== */
 const SLIDERS = {
-  cps: { range: () => [1, St.limit], step: 0.25, dec: 2, get: () => M.cps, set: v => { M.cps = v; }, sync: syncCps },
-  duty: { range: () => [5, 95], step: 1, dec: 0, get: () => M.duty, set: v => { M.duty = v; }, sync: syncCps },
+  cps: { range: () => [1, St.limit], step: 0.01, dec: 2, get: () => M.cps, set: v => { M.cps = v; }, sync: syncCps },
+  duty: { range: () => [5, 95], step: 0.01, dec: 2, get: () => M.duty, set: v => { M.duty = v; }, sync: syncCps },
   lo: { range: () => GEN_SCALE, step: 0.01, dec: 2, get: () => G.lo, set: v => { G.lo = v; if (G.hi < v) G.hi = v; }, sync: syncGen },
   hi: { range: () => GEN_SCALE, step: 0.01, dec: 2, get: () => G.hi, set: v => { G.hi = v; if (G.lo > v) G.lo = v; }, sync: syncGen },
-  cdcLo: { range: () => CDC_SCALE, step: 1, dec: 0, get: () => G.cdcLo, set: v => { G.cdcLo = v; if (G.cdcHi < v) G.cdcHi = v; }, sync: syncGen },
-  cdcHi: { range: () => CDC_SCALE, step: 1, dec: 0, get: () => G.cdcHi, set: v => { G.cdcHi = v; if (G.cdcLo > v) G.cdcLo = v; }, sync: syncGen },
+  cdcLo: { range: () => CDC_SCALE, step: 0.01, dec: 2, get: () => G.cdcLo, set: v => { G.cdcLo = v; if (G.cdcHi < v) G.cdcHi = v; }, sync: syncGen },
+  cdcHi: { range: () => CDC_SCALE, step: 0.01, dec: 2, get: () => G.cdcHi, set: v => { G.cdcHi = v; if (G.cdcLo > v) G.cdcLo = v; }, sync: syncGen },
   sens: { range: () => [0.1, 3], step: 0.05, dec: 2, get: () => V.sens, set: v => { V.sens = v; }, sync: () => { syncDpi(); trackingSet(); } },
   smooth: { range: () => [0, 100], step: 1, dec: 0, get: () => V.smooth, set: v => { V.smooth = v; } },
   vol: { range: () => [0, 100], step: 1, dec: 0, get: () => Mu.vol, set: v => { Mu.vol = v; } },
@@ -951,7 +957,16 @@ function paintSliderRow(row, id) {
   const r = s.range();
   const v = s.get();
   const k = Math.max(0, Math.min(1, (v - r[0]) / (r[1] - r[0])));
-  row.querySelector('.num').textContent = v.toFixed(s.dec);
+  const text = v.toFixed(s.dec);
+  const num = row.querySelector('.num');
+  if (num) num.textContent = text;
+  const inp = row.querySelector('.editInput');
+  const dis = row.querySelector('.editDisplay');
+  if (inp && dis && document.activeElement !== inp) {
+    inp.value = text;
+    dis.innerHTML = typedCharsHtml(sliderPrev[id], text, '0');
+    sliderPrev[id] = text;
+  }
   row.querySelector('.fill').style.width = `calc(9px + (100% - 18px) * ${k.toFixed(4)})`;
   row.querySelector('.knob').style.left = `calc(9px + (100% - 18px) * ${k.toFixed(4)})`;
 }
@@ -993,13 +1008,54 @@ function wireSliders(root) {
     track.addEventListener('pointerup', end);
     track.addEventListener('pointercancel', end);
   });
+  /* Editable value pills (Autoclicker Rate and duty cycle). */
+  root.querySelectorAll('.editInput').forEach(inp => {
+    const id = inp.dataset.edit;
+    const s = SLIDERS[id];
+    const row = inp.closest('[data-slider]');
+    const dis = row && row.querySelector('.editDisplay');
+    if (!s || !row || !dis || inp.dataset.wired) return;
+    inp.dataset.wired = '1';
+    sliderPrev[id] = s.get().toFixed(s.dec);
+    inp.addEventListener('focus', () => { setTimeout(() => { try { inp.select(); } catch (_) {} }, 0); });
+    inp.addEventListener('input', () => {
+      let clean = inp.value.replace(/[^\d.]/g, '');
+      const dot = clean.indexOf('.');
+      if (dot >= 0) clean = clean.slice(0, dot + 1) + clean.slice(dot + 1).replace(/\./g, '');
+      if (clean !== inp.value) inp.value = clean;
+      dis.innerHTML = typedCharsHtml(sliderPrev[id], clean, '0');
+      sliderPrev[id] = clean;
+      const n = parseFloat(clean);
+      const range = s.range();
+      if (isFinite(n) && n >= range[0] && n <= range[1]) {
+        sliderSet(id, Math.round(n / s.step) * s.step);
+        paintSliderRow(row, id);
+      }
+    });
+    const commit = () => {
+      const range = s.range();
+      let n = parseFloat(inp.value);
+      if (!isFinite(n)) n = s.get();
+      n = Math.min(range[1], Math.max(range[0], n));
+      n = +((Math.round(n / s.step) * s.step).toFixed(4));
+      sliderSet(id, n);
+      inp.value = n.toFixed(s.dec);
+      dis.innerHTML = typedCharsHtml(sliderPrev[id], inp.value, '0');
+      sliderPrev[id] = inp.value;
+      paintSliderRow(row, id);
+      syncClicker();
+      saveConfig();
+    };
+    inp.addEventListener('blur', commit);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+  });
 }
 
 /* ============================== Live text sync ============================== */
 let liveCps = 0;
 function statusLabel() {
   if (!M.running) return 'Idle';
-  if (liveCps > 0) return `${liveCps.toFixed(1)} CPS`;
+  if (liveCps > 0) return `${liveCps.toFixed(2)} CPS`;
   return `${cpsText()} CPS`;
 }
 const LIVE = {
@@ -1038,8 +1094,8 @@ function syncGen() {
   const cwrap = $('genCdcRange');
   if (cwrap) cwrap.innerHTML = rangeBar(G.cdcLo, G.cdcHi, G.cdc, CDC_SCALE);
   const clo = $('genCdcLo'), chi = $('genCdcHi');
-  if (clo) clo.textContent = `${G.cdcLo}%`;
-  if (chi) chi.textContent = `${G.cdcHi}%`;
+  if (clo) clo.textContent = `${G.cdcLo.toFixed(2)}%`;
+  if (chi) chi.textContent = `${G.cdcHi.toFixed(2)}%`;
   ['lo', 'hi', 'cdcLo', 'cdcHi'].forEach(id => {
     const row = document.querySelector(`[data-slider="${id}"]`);
     if (row) paintSliderRow(row, id);
@@ -1078,15 +1134,23 @@ function renderTop() {
 
 function renderDock(instant) {
   const dock = $('dock');
-  if (!dock.dataset.built) {
-    dock.insertAdjacentHTML('beforeend', TABS.map(t =>
+  const mode = St.minimal ? 'minimal' : 'all';
+  if (!dock.dataset.built || dock.dataset.mode !== mode) {
+    dock.querySelectorAll('button').forEach(b => b.remove());
+    const tabs = TABS.filter(t => tabAllowed(t.id));
+    dock.insertAdjacentHTML('beforeend', tabs.map(t =>
       `<button data-tab="${t.id}" aria-label="${t.title}">${icon(t.icon, 13, 2)}<span class="lbl">${t.title}</span></button>`).join(''));
     dock.dataset.built = '1';
-    const dots = $('winDots');
-    dots.querySelectorAll('.dot').forEach(d => {
-      const sym = d.querySelector('.sym');
-      sym.innerHTML = icon(d.dataset.win === 'min' ? 'minus' : 'xmark', 9, 3.6);
-    });
+    dock.dataset.mode = mode;
+    pillGeo = null;
+    if (!dock.dataset.dots) {
+      const dots = $('winDots');
+      dots.querySelectorAll('.dot').forEach(d => {
+        const sym = d.querySelector('.sym');
+        sym.innerHTML = icon(d.dataset.win === 'min' ? 'minus' : 'xmark', 9, 3.6);
+      });
+      dock.dataset.dots = '1';
+    }
   }
   /* Fractional measuring keeps the end of the slide pixel-exact (offsetLeft/offsetWidth round to whole px and cause a 1 px snap). */
   const sc = appScale();
@@ -1231,6 +1295,7 @@ function renderAll(opts) {
 let navTimer = 0, navSeq = 0;
 const scrollMem = {}; /* Custom UI: remember each tab's scroll position */
 function go(tab) {
+  if (!tabAllowed(tab)) tab = 'clicker';
   if (tab === M.tab) return;
   const from = TABS.findIndex(t => t.id === M.tab), to = TABS.findIndex(t => t.id === tab);
   const dir = to > from ? 'R' : 'L';
@@ -1296,6 +1361,7 @@ function toggleSwitch(key) {
   else if (key === 'hidden') St.hidden = !St.hidden;
   else if (key === 'auto') St.auto = !St.auto;
   else if (key === 'compact') St.compact = !St.compact; /* Custom UI */
+  else if (key === 'minimal') St.minimal = !St.minimal;
   else if (key === 'macOn') Mac.on[Mac.sel] = !Mac.on[Mac.sel];
 }
 function currentSwitch(key) {
@@ -1304,7 +1370,7 @@ function currentSwitch(key) {
     background: P.background, mmcss: P.mmcss, foreground: P.foreground, netThrottle: P.netThrottle,
     powerThrottle: P.powerThrottle, hags: P.hags, xboxServices: P.xboxServices, keepAwake: P.keepAwake,
     gameMode: P.gameMode, socd: V.socd, raw: V.raw, accel: V.accel,
-    login: St.login, hidden: St.hidden, auto: St.auto, compact: St.compact, macOn: Mac.on[Mac.sel],
+    login: St.login, hidden: St.hidden, auto: St.auto, compact: St.compact, minimal: St.minimal, macOn: Mac.on[Mac.sel],
   }[key];
 }
 const TWEAK_TOGGLES = {
@@ -1369,6 +1435,12 @@ function afterSwitch(key) {
   }
   if (key === 'macOn') { /* switch already updated in place */ }
   if (key === 'compact') { applyCompact(); renderDock(false); }
+  if (key === 'minimal') {
+    if (!tabAllowed(M.tab)) M.tab = 'clicker';
+    renderTop();
+    renderDock(false);
+    renderPage(false);
+  }
   if (key === 'socd') {
     const p = clickApi('socd_set_enabled', V.socd);
     if (p && p.then) p.then(r => {
@@ -1447,11 +1519,11 @@ function afterOpt(key) {
 /* Gen roll / apply: flicker the slots, then land on the final CPS and CDC. */
 function pickCps() { return Math.round((G.lo + Math.random() * (Math.max(G.hi, G.lo + 0.01) - G.lo)) * 100) / 100; }
 /* CDC rolls inside the user's CDC range. */
-function pickCdc() { return randInt(G.cdcLo, G.cdcHi); }
+function pickCdc() { return Math.round((G.cdcLo + Math.random() * (Math.max(G.cdcHi, G.cdcLo + 0.01) - G.cdcLo)) * 100) / 100; }
 function paintGen() {
   const a = $('genCps'), b = $('genCdc');
   if (a) a.textContent = G.cps.toFixed(2);
-  if (b) b.textContent = G.cdc + '%';
+  if (b) b.textContent = G.cdc.toFixed(2) + '%';
   const wrap = $('genRange');
   if (wrap) wrap.innerHTML = rangeBar(G.lo, G.hi, G.cps, GEN_SCALE);
   const cwrap = $('genCdcRange');
@@ -1872,7 +1944,7 @@ function applyLook() {
   applyCompact();
 }
 function uiConfig() {
-  return { theme: St.theme, font: St.font, bg: St.bg, compact: !!St.compact, max_cps: St.limit, profile: St.profile };
+  return { theme: St.theme, font: St.font, bg: St.bg, compact: !!St.compact, minimal: !!St.minimal, max_cps: St.limit, profile: St.profile };
 }
 function applyConfig(cfg) {
   if (!cfg || typeof cfg !== 'object') return;
@@ -1892,6 +1964,7 @@ function applyConfig(cfg) {
   if (ui.font != null) St.font = +ui.font;
   if (ui.bg != null) St.bg = +ui.bg;
   if (ui.compact != null) St.compact = !!ui.compact;
+  if (ui.minimal != null) St.minimal = !!ui.minimal;
   if (ui.max_cps != null) St.limit = +ui.max_cps;
   else if (ac.limit != null) St.limit = +ac.limit;
   if (ui.profile != null) St.profile = +ui.profile;
@@ -1924,13 +1997,13 @@ function applyConfig(cfg) {
   if (trk.accel != null) V.accel = trk.accel;
   if (trk.smooth != null) V.smooth = trk.smooth;
   const mc = cfg.macros || {};
-  if (mc.davey_hotkey) Mac.keys[0] = mc.davey_hotkey;
+  if (mc.davey_hotkey) Mac.keys[0] = prettyKey(mc.davey_hotkey);
   if (mc.davey_mode) Mac.modes[0] = mc.davey_mode === 'hold' ? 1 : 0;
   if (mc.davey_enabled != null) Mac.on[0] = mc.davey_enabled;
-  if (mc.taliyah_hotkey) Mac.keys[1] = mc.taliyah_hotkey;
+  if (mc.taliyah_hotkey) Mac.keys[1] = prettyKey(mc.taliyah_hotkey);
   if (mc.taliyah_mode) Mac.modes[1] = mc.taliyah_mode === 'hold' ? 1 : 0;
   if (mc.taliyah_enabled != null) Mac.on[1] = mc.taliyah_enabled;
-  if (mc.lumen_hotkey) Mac.keys[2] = mc.lumen_hotkey;
+  if (mc.lumen_hotkey) Mac.keys[2] = prettyKey(mc.lumen_hotkey);
   if (mc.lumen_mode) Mac.modes[2] = mc.lumen_mode === 'hold' ? 1 : 0;
   if (mc.lumen_enabled != null) Mac.on[2] = mc.lumen_enabled;
   const profs = cfg.profiles;
@@ -1938,6 +2011,7 @@ function applyConfig(cfg) {
   else if (Array.isArray(profs)) St.profileNames = profs.map(p => (p && p.name) || p).filter(Boolean);
   if (St.profile >= St.profileNames.length) St.profile = 0;
   applyLook();
+  if (!tabAllowed(M.tab)) M.tab = 'clicker';
   syncClicker();
 }
 let _saveTimer = null;
@@ -2036,6 +2110,19 @@ function paintRecPill() {
   const el = document.querySelector('.bindPill.recording');
   if (el) el.textContent = recKeys.length ? recKeys.map(k => k.label).join(' + ') : 'Press a key';
 }
+function commitMacroRecord() {
+  const sel = Mac.recording;
+  const keys = recKeys.slice();
+  const label = keys.map(k => k.label).join(' + ');
+  Mac.keys[sel] = label;
+  Mac.recording = null;
+  recKeys = [];
+  recHeld.clear();
+  clickApi('set_rebinding', false);
+  syncMacros();
+  renderAll();
+  saveConfig();
+}
 function endRecording(cancel) {
   if (!M.recording && !M.recordingPanic) return;
   const keys = cancel ? [] : recKeys.slice();
@@ -2127,23 +2214,53 @@ document.addEventListener('keyup', e => {
   if (!recKeys.length) return;
   e.preventDefault();
   if (Mac.recording !== null) {
-    const sel = Mac.recording;
-    const keys = recKeys.slice();
-    const vks = keys.map(k => k.vk);
-    const label = keys.map(k => k.label).join(' + ');
-    Mac.keys[sel] = label;
-    Mac.recording = null;
-    recKeys = [];
-    recHeld.clear();
-    clickApi('set_rebinding', false);
-    syncMacros();
-    renderAll();
-    saveConfig();
+    commitMacroRecord();
     return;
   }
   /* The chord is every key that was down together when the first one is released. */
   endRecording(false);
 });
+
+/* Mouse side buttons (Mouse 4 and Mouse 5) work as hotkeys too. */
+function mouseSideVk(e) {
+  if (e.button === 3) return 0x05;
+  if (e.button === 4) return 0x06;
+  return null;
+}
+function mouseSideLabel(vk) { return vk === 0x05 ? 'Mouse 4' : 'Mouse 5'; }
+document.addEventListener('mousedown', e => {
+  const vk = mouseSideVk(e);
+  if (!vk) return;
+  if (M.recording || M.recordingPanic || Mac.recording !== null) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!recKeys.some(k => k.vk === vk)) {
+      recKeys.push({ vk, label: mouseSideLabel(vk) });
+      recHeld.add(vk);
+      paintRecPill();
+    }
+    return;
+  }
+  if (V.socdCapturing) return;
+  e.preventDefault();
+  heldVks.add(vk);
+  /* With the backend running, hotkeys are polled globally, so the page must not toggle a second time. */
+  if (window.pywebview && window.pywebview.api) return;
+  const allDown = arr => arr.length > 0 && arr.every(v => heldVks.has(v));
+  if (allDown(M.panicVks)) { if (M.running) { M.running = false; renderAll(); } return; }
+  if (allDown(M.vks)) { M.running = !M.running; renderAll(); }
+});
+document.addEventListener('mouseup', e => {
+  const vk = mouseSideVk(e);
+  if (!vk) return;
+  heldVks.delete(vk);
+  if (!(M.recording || M.recordingPanic || Mac.recording !== null)) return;
+  if (!recKeys.length) return;
+  e.preventDefault();
+  if (Mac.recording !== null) { commitMacroRecord(); return; }
+  endRecording(false);
+});
+document.addEventListener('auxclick', e => { if (mouseSideVk(e)) e.preventDefault(); });
 
 /* ============================== StarSky (Components.swift) ============================== */
 const STARS = (() => {
@@ -2412,6 +2529,31 @@ function fitScale() {
 function applyCompact() {
   const app = document.querySelector('.app');
   if (app) app.classList.toggle('compactDock', !!St.compact);
+}
+/* Minimal mode: only the Autoclicker and Settings tabs stay visible. */
+function tabAllowed(id) { return !St.minimal || id === 'clicker' || id === 'settings'; }
+function prettyKey(key) {
+  return String(key || '').split('+').map(part => {
+    const raw = part.trim();
+    const t = raw.toLowerCase().replace(/\s+/g, '');
+    if (t === 'mouse4' || t === 'xbutton1' || t === 'xb1' || t === 'mousebutton4') return 'Mouse 4';
+    if (t === 'mouse5' || t === 'xbutton2' || t === 'xb2' || t === 'mousebutton5') return 'Mouse 5';
+    return raw.length === 1 ? raw.toUpperCase() : raw;
+  }).join(' + ');
+}
+/* Typing animation shared by the editable value pills. */
+const sliderPrev = {};
+function typedCharsHtml(prev, value, placeholder) {
+  const append = prev != null && value.startsWith(prev) && value.length >= prev.length;
+  let html = '';
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i] === ' ' ? '&nbsp;' : escProfileChar(value[i]);
+    const isNew = append && i >= prev.length;
+    const delay = isNew ? (i - prev.length) * 0.035 : 0;
+    html += `<span class="profileChar${isNew ? ' isNew' : ''}" style="animation-delay:${delay.toFixed(3)}s">${ch}</span>`;
+  }
+  if (!value) html = `<span class="profilePlaceholder">${placeholder}</span>`;
+  return html;
 }
 /* Custom UI: animated profile name input. */
 let profLastValue = '';

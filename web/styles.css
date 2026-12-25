@@ -280,6 +280,15 @@ button { font-family: inherit; }
 }
 .sliderRow .valueBox .num { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .sliderRow .valueBox .unit { font-size: 11.5px; font-weight: 700; color: var(--mute); }
+.sliderRow .valueBox.editValue { padding: 0 12px; transition: border-color .22s ease, box-shadow .22s ease; }
+.sliderRow .valueBox.editValue:focus-within { border-color: rgba(99,102,241,0.6); box-shadow: 0 0 0 3px rgba(99,102,241,0.18); }
+.sliderRow .editField { position: relative; height: 30px; width: 56px; display: flex; align-items: center; }
+.sliderRow .editDisplay { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.sliderRow .editInput {
+  position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: none; outline: none; padding: 0;
+  color: transparent; caret-color: #fff; font: inherit; font-size: 15px; font-weight: 700;
+  font-variant-numeric: tabular-nums; cursor: text; z-index: 2;
+}
 .sliderTrack { position: relative; height: 22px; cursor: pointer; touch-action: none; }
 .sliderTrack .track { position: absolute; left: 9px; right: 9px; top: 9px; height: 4px; border-radius: 999px; background: var(--line2); }
 .sliderTrack .fill { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 999px; background: var(--text); }
@@ -504,7 +513,7 @@ button { font-family: inherit; }
 .genCard.rolling { border-color: var(--lit); }
 .genSlots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .genSlot {
-  display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border-radius: 14px;
+  display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border-radius: 14px; min-width: 0;
   background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line);
 }
 .genSlotLabel { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; color: var(--dim); }
