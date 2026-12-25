@@ -67,6 +67,12 @@ Autoclickers and macros can break a game's rules and get an account banned. Chec
 
 Found a bug or have an idea? [Open an issue](https://github.com/eimacon-gtb/astra/issues/new/choose).
 
+## License
+
+Astra's code is under the [MIT License](LICENSE). You can use, change, fork and share it, as long as you keep the license notice.
+
+The license does not cover work that belongs to others: the Satoshi typeface (Indian Type Foundry), the BedWars kit images, and the Tabler (MIT) and Material Symbols (Apache 2.0) icons. Those keep their own terms.
+
 ---
 
 Not affiliated with Roblox Corporation.
