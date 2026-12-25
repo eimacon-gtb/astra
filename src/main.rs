@@ -1,34 +1,53 @@
 #![windows_subsystem = "windows"]
 
-
-
+// Modules with a Mac version keep one name and one interface on both platforms.
 mod bridge;
 mod clicker;
 mod config;
 mod dns;
+mod fflags;
+mod keys;
 mod launcher;
 mod macros;
+#[cfg_attr(target_os = "macos", path = "macos/mouse.rs")]
 mod mouse;
 mod paths;
+#[cfg(windows)]
 mod powershell;
+#[cfg_attr(target_os = "macos", path = "macos/procs.rs")]
 mod procs;
 mod profiles;
 mod socd;
+#[cfg_attr(target_os = "macos", path = "macos/startup.rs")]
 mod startup;
+#[cfg_attr(target_os = "macos", path = "macos/system.rs")]
 mod system;
+#[cfg_attr(target_os = "macos", path = "macos/timer.rs")]
 mod timer;
+#[cfg_attr(target_os = "macos", path = "macos/tweaks.rs")]
 mod tweaks;
+#[cfg_attr(target_os = "macos", path = "macos/win.rs")]
 mod win;
+
+#[cfg(target_os = "macos")]
+#[path = "macos/app.rs"]
+mod app;
+#[cfg(target_os = "macos")]
+#[path = "macos/ffi.rs"]
+mod ffi;
+#[cfg(target_os = "macos")]
+#[path = "macos/permissions.rs"]
+mod permissions;
 
 use bridge::AppState;
 use clicker::Engine;
-use std::sync::atomic::AtomicIsize;
 use std::sync::Arc;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::WindowBuilder;
 use wry::WebViewBuilder;
 
+#[cfg(windows)]
 fn app_icon() -> Option<tao::window::Icon> {
     const SIZE: u32 = 128;
     let bytes = include_bytes!("../assets/icon-128.rgba");
@@ -81,15 +100,24 @@ const SHIM: &str = r#"
 })();
 "#;
 
+/// Tells the page which platform it is on before any of its own code runs.
+const OS_SCRIPT: &str = if cfg!(target_os = "macos") {
+    "window.ASTRA_OS = 'macos';"
+} else {
+    "window.ASTRA_OS = 'windows';"
+};
+
 const INDEX_HTML: &str = include_str!("../web/index.html");
 const STYLES_CSS: &str = include_str!("../web/styles.css");
 const APP_JS: &str = include_str!("../web/app.js");
 
+#[cfg(windows)]
 fn enable_dpi_awareness() {
     use windows_sys::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); }
 }
 
+#[cfg(windows)]
 fn window_size() -> (i32, i32) {
     let (mut w, mut h) = (980, 680);
     let (_, _, ww, wh) = win::work_area();
@@ -100,6 +128,7 @@ fn window_size() -> (i32, i32) {
     (w, h)
 }
 
+#[cfg(windows)]
 fn polish_window(hwnd: isize) {
     use windows_sys::Win32::Graphics::Dwm::*;
     let pref: i32 = 2; // DWMWCP_ROUND
@@ -112,12 +141,46 @@ fn polish_window(hwnd: isize) {
     unsafe { DwmExtendFrameIntoClientArea(hwnd as _, &m as *const _ as _); }
 }
 
-pub enum UserEvent { Reply { id: u64, payload: String } }
+/// Where the native window buttons sit, level with the page's top bar.
+#[cfg(target_os = "macos")]
+const WINDOW_BUTTONS: tao::dpi::LogicalPosition<f64> = tao::dpi::LogicalPosition::new(20.0, 34.0);
+
+pub enum UserEvent {
+    Reply { id: u64, payload: String },
+    #[cfg(target_os = "macos")]
+    Drag,
+    #[cfg(target_os = "macos")]
+    Minimize,
+    #[cfg(target_os = "macos")]
+    Close,
+}
+
+/// Undo everything Astra changed or holds. Safe to run more than once.
+fn shutdown(state: &AppState) {
+    state.engine.stop();
+    tweaks::shutdown();
+    socd::shutdown();
+    if let Ok(mut cfg) = state.config.lock() {
+        mouse::restore_on_close(&mut cfg);
+        let _ = config::save(&cfg);
+    }
+    procs::resume_all();
+    config::stop_writer();
+    #[cfg(target_os = "macos")]
+    {
+        // Give a click that was already under way a moment to register.
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        win::release_held();
+    }
+}
 
 fn main() {
+    #[cfg(windows)]
     enable_dpi_awareness();
-
+    #[cfg(windows)]
     let (w, h) = window_size();
+    #[cfg(target_os = "macos")]
+    let (w, h) = (980, 680);
 
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
@@ -130,6 +193,8 @@ fn main() {
         startup::sync(&c);
         macros::load(&c);
         engine.configure(&bridge::engine_payload(&c));
+        #[cfg(target_os = "macos")]
+        tweaks::restore_startup(&c);
     }
     let state = Arc::new(AppState::new(engine, cfg.clone()));
     macros::spawn(Arc::clone(&state));
@@ -139,28 +204,44 @@ fn main() {
         .replace(r#"<link rel="stylesheet" href="styles.css">"#, &format!("<style>{}</style>", STYLES_CSS))
         .replace(r#"<script src="app.js"></script>"#, &format!("<script>{}</script>", APP_JS));
 
-    let window = WindowBuilder::new()
+    let builder = WindowBuilder::new()
         .with_title("astra")
-        .with_window_icon(app_icon())
         .with_inner_size(tao::dpi::LogicalSize::new(w as f64, h as f64))
-        .with_decorations(false)
-        .with_resizable(false)
-        .build(&event_loop)
-        .expect("create window");
+        .with_resizable(false);
+    #[cfg(windows)]
+    let builder = builder.with_window_icon(app_icon()).with_decorations(false);
+    // A real title bar that the page draws under: native buttons, corners and
+    // shadow, in Astra's own top bar.
+    #[cfg(target_os = "macos")]
+    let builder = {
+        use tao::platform::macos::WindowBuilderExtMacOS;
+        builder
+            .with_titlebar_transparent(true)
+            .with_title_hidden(true)
+            .with_fullsize_content_view(true)
+            .with_traffic_light_inset(WINDOW_BUTTONS)
+            .with_background_color((6, 6, 7, 255))
+    };
+    let window = builder.build(&event_loop).expect("create window");
     window.set_visible(true);
 
+    let start_hidden = cfg.lock().map(|c| c["startup"]["start_hidden"].as_bool().unwrap_or(false)).unwrap_or(false);
+    #[cfg(windows)]
     {
         use tao::platform::windows::WindowExtWindows;
-        let h = window.hwnd() as isize;
-        state.hwnd.store(h, std::sync::atomic::Ordering::Relaxed);
+        let hwnd = window.hwnd() as isize;
+        state.hwnd.store(hwnd, std::sync::atomic::Ordering::Relaxed);
+        polish_window(hwnd);
+        if start_hidden { win::minimize(hwnd); }
     }
+    #[cfg(target_os = "macos")]
+    let _menu = {
+        app::stay_responsive();
+        if start_hidden { window.set_minimized(true); }
+        app::install_menu()
+    };
 
-    let hwnd = state.hwnd.load(std::sync::atomic::Ordering::Relaxed);
-    polish_window(hwnd);
-    let start_hidden = cfg.lock().map(|c| c["startup"]["start_hidden"].as_bool().unwrap_or(false)).unwrap_or(false);
-    if start_hidden { win::minimize(hwnd); }
-
-    let mut web_context_data = std::path::PathBuf::from(std::env::var("TEMP").unwrap_or_default());
+    let mut web_context_data = std::env::temp_dir();
     web_context_data.push(format!("AstraWebview_{}", std::process::id()));
     let _ = std::fs::create_dir_all(&web_context_data);
     let mut web_context = wry::WebContext::new(Some(web_context_data));
@@ -173,7 +254,15 @@ fn main() {
         let ps = Arc::clone(&ipc_state);
         let pp = ipc_proxy.clone();
         let html_clone = html_for_proto.clone();
-        let result = WebViewBuilder::new_with_web_context(&mut web_context)
+        let builder = WebViewBuilder::new_with_web_context(&mut web_context);
+        // wry replaces the view tao would move the buttons from, so it has to
+        // be told their position as well.
+        #[cfg(target_os = "macos")]
+        let builder = {
+            use wry::WebViewBuilderExtDarwin;
+            builder.with_traffic_light_inset(WINDOW_BUTTONS)
+        };
+        let result = builder
             .with_custom_protocol("astra".into(), move |_webview_id, request| {
                 use wry::http::{Response, header::CONTENT_TYPE};
                 let path = request.uri().path().to_string();
@@ -206,6 +295,8 @@ fn main() {
             .with_url("astra://localhost")
             .with_background_color((6, 6, 7, 255))
             .with_initialization_script(SHIM)
+            .with_initialization_script(OS_SCRIPT)
+            .with_accept_first_mouse(true)
             .with_ipc_handler(move |request: wry::http::Request<String>| {
                 let body = request.body().clone();
                 if let Some((id, payload)) = bridge::handle_ipc(&body, &ps, &pp) {
@@ -221,6 +312,7 @@ fn main() {
     let webview = built.expect("create webview");
 
     // nudge
+    #[cfg(windows)]
     {
         use tao::dpi::PhysicalSize;
         let size = window.inner_size();
@@ -238,17 +330,29 @@ fn main() {
                 let _ = webview.evaluate_script(&script);
             }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+                #[cfg(windows)]
                 win::hide_window(state.hwnd.load(std::sync::atomic::Ordering::Relaxed));
-                state.engine.stop();
-                tweaks::shutdown();
-                socd::shutdown();
-                if let Ok(mut cfg) = state.config.lock() {
-                    mouse::restore_on_close(&mut cfg);
-                    let _ = config::save(&cfg);
-                }
-                procs::resume_all();
-                config::stop_writer();
+                #[cfg(target_os = "macos")]
+                window.set_visible(false);
+                shutdown(&state);
                 *control_flow = ControlFlow::Exit;
+            }
+            #[cfg(target_os = "macos")]
+            Event::UserEvent(UserEvent::Drag) => { let _ = window.drag_window(); }
+            #[cfg(target_os = "macos")]
+            Event::UserEvent(UserEvent::Minimize) => window.set_minimized(true),
+            #[cfg(target_os = "macos")]
+            Event::UserEvent(UserEvent::Close) => {
+                shutdown(&state);
+                *control_flow = ControlFlow::Exit;
+            }
+            // Cmd+Q, the Dock and signing out end the app without a close event.
+            #[cfg(target_os = "macos")]
+            Event::LoopDestroyed => shutdown(&state),
+            #[cfg(target_os = "macos")]
+            Event::Reopen { .. } => {
+                window.set_minimized(false);
+                window.set_focus();
             }
             _ => {}
         }

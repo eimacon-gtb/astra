@@ -44,7 +44,7 @@ pub fn defaults() -> Value {
             "toggles": {
                 "mouse_accel": false, "game_dvr": false, "power": false, "background_apps": false,
                 "mmcss": false, "foreground": false, "network": false, "power_throttle": false,
-                "hags": false, "xbox_services": false, "gamebar_tips": false,
+                "hags": false, "xbox_services": false, "keep_awake": false, "gamebar_tips": false,
                 "fullscreen_opt": false, "gpu_preference": false
             },
             "fflags": { "cap": 3, "low_gfx": false },

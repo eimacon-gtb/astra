@@ -1,5 +1,5 @@
 'use strict';
-/* Astra for Windows — direct port of the SwiftUI sources (see swift-src/).
+/* Astra — direct port of the SwiftUI sources (see swift-src/).
    Every Swift view maps to one function here. */
 
 /* ============================== Icons (SF Symbols stand-ins) ==============================
@@ -70,7 +70,7 @@ const G = { lo: 9.09, hi: 16.67, cps: 12.05, cdc: 45, cdcLo: 5, cdcHi: 95, rolli
 const P = {
   gameMode: false, priority: false, cap: 3, lowGfx: false,
   noAccel: false, noDVR: false, background: false, power: false,
-  mmcss: false, foreground: false, netThrottle: false, powerThrottle: false, hags: false, xboxServices: false,
+  mmcss: false, foreground: false, netThrottle: false, powerThrottle: false, hags: false, xboxServices: false, keepAwake: false,
   procs: [], dns: null,
 };
 const Mem = { totalMB: 16384, usedMB: 8192, availMB: 8192, load: 50, lastTrim: null, lastTrimFreed: 0 };
@@ -104,6 +104,47 @@ const ACCURACY_DESC = {
   normal: 'Normal clicks, like speed auto. About 80% timing accuracy.',
   ultimate: 'Holds the 1 ms system timer for max accuracy. About 98% accuracy.',
 };
+if (window.ASTRA_OS === 'macos') {
+  ACCURACY_DESC.normal = 'Standard timing.';
+  ACCURACY_DESC.ultimate = 'macOS timing is already precise, so this clicks the same as Normal.';
+}
+
+/* ============================== Platform ============================== */
+/* Set by the app before this script runs. The page is shared; only wording and the OS-specific rows differ. */
+const IS_MAC = window.ASTRA_OS === 'macos';
+const OS_NAME = IS_MAC ? 'macOS' : 'Windows';
+document.documentElement.dataset.os = IS_MAC ? 'macos' : 'windows';
+
+/* macOS sends no clicks for an app until the user allows it in System Settings. */
+const Perm = { granted: true, pane: 'Accessibility' };
+function permissionCard() {
+  if (!IS_MAC || Perm.granted) return '';
+  return `<div class="permCard">
+    <div class="info">
+      <div class="title">Allow Astra to click</div>
+      <div class="detail">In System Settings, open Privacy &amp; Security, then ${escAttr(Perm.pane)}, and turn on Astra.</div>
+    </div>
+    <button class="btn solid" data-permission><span class="shine"></span>Open Settings</button>
+  </div>`;
+}
+function applyPermission(r) {
+  if (!r || typeof r.granted !== 'boolean') return;
+  const changed = r.granted !== Perm.granted;
+  Perm.granted = r.granted;
+  if (r.pane) Perm.pane = r.pane;
+  if (!changed) return;
+  if (r.granted) {
+    toast('Astra can click now.');
+    if (V.socd) clickApi('socd_set_enabled', true);
+  }
+  renderPage(false);
+}
+function permissionCall(name) {
+  if (!IS_MAC) return;
+  const p = clickApi(name);
+  if (p && p.then) p.then(applyPermission).catch(() => {});
+}
+setInterval(() => permissionCall('permission_status'), 2000);
 
 /* ============================== Helpers ============================== */
 const $ = id => document.getElementById(id);
@@ -454,6 +495,7 @@ function pageHome() {
     <div class="featureBtns">${flowBtn('Open Macros', 'data-go="macros"')}</div>`;
 
   return `
+  ${permissionCard()}
   <div ${pop(0)}>
     <div class="hero">
       <div class="left">
@@ -476,7 +518,7 @@ function pageHome() {
     <div class="quickGroup">
       ${featureRow('auto', 'Auto clicker', `Sword · ${cpsText()} CPS`, Home.open === 'auto',
         switchHtml('run', M.running), autoDetail, 'autoStatus')}
-      ${featureRow('gameMode', 'Game mode', P.gameMode ? 'On. Roblox gets the CPU first.' : 'Off. Turn it on before you queue.', Home.open === 'gameMode', switchHtml('gameMode', P.gameMode), gameModeDetail, 'gmHomeStatus')}
+      ${featureRow('gameMode', 'Game mode', P.gameMode ? GAME_MODE_ON : 'Off. Turn it on before you queue.', Home.open === 'gameMode', switchHtml('gameMode', P.gameMode), gameModeDetail, 'gmHomeStatus')}
       ${featureRow('mac', 'Macros', `${onCount} of ${kits.length} on`, Home.open === 'mac', '', macDetail, 'macCount')}
     </div>
   </div>`;
@@ -493,6 +535,7 @@ function powerButton(on) {
 function pageClicker() {
   return `
   <div ${pop(0)}>${siteHead('Autoclicker', 'How and when it clicks.')}</div>
+  ${permissionCard()}
   <div ${pop(0.05)}>
     <div class="clickerHero${M.running ? ' on' : ''}">
       <div class="left">
@@ -511,7 +554,7 @@ function pageClicker() {
     ${rowGroup('Activation', [
       siteRow('Trigger', M.mode === 0 ? 'Press once to start, again to stop' : 'Clicks while the key is held',
         optionPills('mode', ['Toggle', 'Hold'], M.mode), 'triggerDetail'),
-      siteRow('Keybind', M.recording ? 'Press a key or combo. Esc cancels.' : null, bindPill('bind', M.bind, M.recording)),
+      siteRow('Keybind', M.recording ? 'Press a key or combo. Esc cancels.' : IS_MAC ? 'On a Mac keyboard, hold fn for F1 to F12' : null, bindPill('bind', M.bind, M.recording)),
       siteRow('Panic key', M.recordingPanic ? 'Press a key or combo. Esc cancels.' : 'Stops clicking instantly', bindPill('panic', M.panic, M.recordingPanic)),
     ])}
   </div>
@@ -575,13 +618,14 @@ function actionRow(id, title, detail, btnText) {
   </div>`;
 }
 
+const GAME_MODE_ON = IS_MAC ? 'On. Chat and music apps are paused.' : 'On. Roblox gets the CPU first.';
 function gameModeCard() {
   const on = P.gameMode;
   return `<div class="gameModeCard${on ? ' on' : ''}" id="gameModeCard">
     <div class="gmTop">
       <div class="gmLeft">
         <div class="gmTitle">Game Mode</div>
-        <div class="gmSub" id="gameModeSub">${on ? 'On. Roblox gets the CPU first.' : 'Off. Turn it on before you queue.'}</div>
+        <div class="gmSub" id="gameModeSub">${on ? GAME_MODE_ON : 'Off. Turn it on before you queue.'}</div>
       </div>
       ${switchHtml('gameMode', on)}
     </div>
@@ -590,12 +634,12 @@ function gameModeCard() {
       <div class="gmMetric"><span class="gmMetricLabel">RAM USED</span><strong class="gmMetricValue" id="memUsed">${(Mem.usedMB / 1024).toFixed(2)} GB</strong></div>
       <div class="gmMetric"><span class="gmMetricLabel">AVAILABLE</span><strong class="gmMetricValue" id="memAvail">${(Mem.availMB / 1024).toFixed(2)} GB</strong></div>
       <div class="gmMetric"><span class="gmMetricLabel">LOAD</span><strong class="gmMetricValue" id="memLoad">${Mem.load}%</strong></div>
-      <div class="gmMetric"><span class="gmMetricLabel">LAST TRIM</span><strong class="gmMetricValue" id="memLastTrim">${Mem.lastTrim || 'Never'}</strong></div>
+      ${IS_MAC ? '' : `<div class="gmMetric"><span class="gmMetricLabel">LAST TRIM</span><strong class="gmMetricValue" id="memLastTrim">${Mem.lastTrim || 'Never'}</strong></div>`}
     </div>
     <div class="gmImpact" id="gameModeImpact">${Mem.lastTrim ? 'Last trim ' + Mem.lastTrim : 'Live system memory. Values update automatically.'}</div>
-    <div class="gmActions">
+    ${IS_MAC ? '' : `<div class="gmActions">
       <button class="btn flow" data-trim ${Act.busy.ram ? 'disabled' : ''}>${Act.busy.ram ? '<span class="spinner"></span>Working…' : 'Free RAM'}</button>
-    </div>
+    </div>`}
   </div>`;
 }
 
@@ -701,17 +745,19 @@ function openRbxSettings() {
 
 function pagePerformance() {
   return `
-  <div ${pop(0)}>${siteHead('Tweaks', 'Make Roblox and Windows run their best.')}</div>
+  <div ${pop(0)}>${siteHead('Tweaks', `Make Roblox and ${OS_NAME} run their best.`)}</div>
   <div ${pop(0.05)}>${gameModeCard()}</div>
   <div ${pop(0.08)}>
     ${rowGroup('Roblox Performance', [
       siteRow('FPS cap', null, optionPills('cap', ['60', '144', '240', 'Max'], P.cap)),
-      switchRow('priority', 'High priority', P.priority),
+      ...(IS_MAC ? [] : [switchRow('priority', 'High priority', P.priority)]),
       switchRow('lowGfx', 'Lowest graphics', P.lowGfx),
       fflagsRow(),
       siteRow('Client settings folder', 'Where Roblox reads the FastFlags', flowBtn('Open folder', 'data-openrbx')),
     ])}
-    ${rowGroup('Windows Tweaks', [
+    ${rowGroup(`${OS_NAME} Tweaks`, IS_MAC ? [
+      switchRow('keepAwake', 'Keep the display awake', P.keepAwake, 'While Astra is open'),
+    ] : [
       switchRow('noAccel', 'Turn off mouse acceleration', P.noAccel),
       switchRow('noDVR', 'Turn off Game DVR', P.noDVR),
       switchRow('power', 'High performance power plan', P.power),
@@ -725,11 +771,11 @@ function pagePerformance() {
     ])}
     ${rowGroup('Network', [actionRow('dns', 'Best DNS check', 'Find the fastest DNS for you', 'Run check')])}
     ${rowGroup('Cleanup', [
-      actionRow('clean', 'Roblox + Windows cleaner', 'Logs, caches and temp files', 'Clean'),
+      actionRow('clean', IS_MAC ? 'Roblox cleaner' : 'Roblox + Windows cleaner', IS_MAC ? 'Old Roblox logs and caches' : 'Logs, caches and temp files', 'Clean'),
     ])}
     ${rowGroup('Game launcher', [siteRow('Roblox', 'Launch with the tweaks above', popBtn('launchBtn', 'Launch', 'data-launch'))])}
-    ${rowGroup('Processes', P.procs.length ? P.procs.map((pr, i) => siteRow(pr.name, pr.mb + ' MB',
-      `<button class="btn flow" data-endproc="${i}">End</button>`)) : [siteRow('Processes', 'Open Processes tab below', '')])}
+    ${rowGroup('Processes', P.procs.length ? P.procs.map((pr, i) => siteRow(escAttr(pr.name), pr.mb + ' MB',
+      pr.locked ? '<span class="rowVal">Protected</span>' : `<button class="btn flow" data-endproc="${i}">End</button>`)) : [siteRow('Processes', 'Reading the list…', '')])}
   </div>`;
 }
 
@@ -764,12 +810,12 @@ function pageMovement() {
       </div>`,
     ])}
     ${rowGroup('Tracking Helper', [
-      sliderRow('sens', 'Sensitivity', null, V.sens, [0.1, 3], 0.05, '×', 2),
+      sliderRow('sens', 'Sensitivity', IS_MAC ? 'Works with mouse acceleration on; macOS has no speed setting without it' : null, V.sens, [0.1, 3], 0.05, '×', 2),
       siteRow('DPI', `${Math.round([400, 800, 1600, 3200][V.dpi] * V.sens)} effective`, optionPills('dpi', ['400', '800', '1600', '3200'], V.dpi), 'dpiDetail'),
       switchRow('raw', 'Raw input', V.raw),
       switchRow('accel', 'Mouse acceleration', V.accel),
-      siteRow('Smoothing', 'Windows cannot apply smoothing; kept for reference', ''),
-      siteRow('Restore', 'Put Windows mouse settings back', flowBtn('Restore', 'data-trkrestore')),
+      ...(IS_MAC ? [] : [siteRow('Smoothing', 'Windows cannot apply smoothing; kept for reference', '')]),
+      siteRow('Restore', `Put ${OS_NAME} mouse settings back`, flowBtn('Restore', 'data-trkrestore')),
     ])}
   </div>`;
 }
@@ -1006,7 +1052,7 @@ function syncDpi() {
 function syncGameMode() {
   const on = P.gameMode;
   const card = $('gameModeCard'); if (card) card.classList.toggle('on', on);
-  const sub = $('gameModeSub'); if (sub) sub.textContent = on ? 'On. Roblox gets the CPU first.' : 'Off. Turn it on before you queue.';
+  const sub = $('gameModeSub'); if (sub) sub.textContent = on ? GAME_MODE_ON : 'Off. Turn it on before you queue.';
   const status = $('gameModeStatus'); if (status) status.classList.toggle('on', on);
   const statusText = $('gameModeStatusText'); if (statusText) statusText.textContent = on ? 'Game Mode is active' : 'Game Mode is inactive';
   const sw = document.querySelector('[data-switch="gameMode"]'); if (sw) { sw.classList.toggle('on', on); sw.setAttribute('aria-pressed', on); }
@@ -1219,6 +1265,7 @@ function go(tab) {
 
 /* ============================== Actions ============================== */
 function toggleRun() {
+  if (IS_MAC && !Perm.granted && !M.running) { permissionCall('permission_request'); return; }
   M.running = !M.running;
   clickApi('set_active', M.running);
   renderAll();
@@ -1240,6 +1287,7 @@ function toggleSwitch(key) {
   else if (key === 'powerThrottle') P.powerThrottle = !P.powerThrottle;
   else if (key === 'hags') P.hags = !P.hags;
   else if (key === 'xboxServices') P.xboxServices = !P.xboxServices;
+  else if (key === 'keepAwake') P.keepAwake = !P.keepAwake;
   else if (key === 'gameMode') P.gameMode = !P.gameMode;
   else if (key === 'socd') V.socd = !V.socd;
   else if (key === 'raw') V.raw = !V.raw;
@@ -1254,7 +1302,7 @@ function currentSwitch(key) {
   return {
     unlock: P.unlock, priority: P.priority, lowGfx: P.lowGfx, noAccel: P.noAccel, noDVR: P.noDVR, power: P.power,
     background: P.background, mmcss: P.mmcss, foreground: P.foreground, netThrottle: P.netThrottle,
-    powerThrottle: P.powerThrottle, hags: P.hags, xboxServices: P.xboxServices,
+    powerThrottle: P.powerThrottle, hags: P.hags, xboxServices: P.xboxServices, keepAwake: P.keepAwake,
     gameMode: P.gameMode, socd: V.socd, raw: V.raw, accel: V.accel,
     login: St.login, hidden: St.hidden, auto: St.auto, compact: St.compact, macOn: Mac.on[Mac.sel],
   }[key];
@@ -1262,7 +1310,7 @@ function currentSwitch(key) {
 const TWEAK_TOGGLES = {
   noAccel: 'mouse_accel', noDVR: 'game_dvr', power: 'power', background: 'background_apps',
   mmcss: 'mmcss', foreground: 'foreground', netThrottle: 'network', powerThrottle: 'power_throttle',
-  hags: 'hags', xboxServices: 'xbox_services',
+  hags: 'hags', xboxServices: 'xbox_services', keepAwake: 'keep_awake',
 };
 function afterSwitch(key) {
   if (TWEAK_TOGGLES[key]) {
@@ -1281,9 +1329,14 @@ function afterSwitch(key) {
   }
   if (key === 'gameMode') {
     syncGameMode();
-    clickApi('game_mode_set', P.gameMode);
+    const set = clickApi('game_mode_set', P.gameMode);
     clickApi('set_process_priority', 'RobloxPlayerBeta.exe', P.gameMode && P.priority);
-    if (P.gameMode) {
+    if (IS_MAC) {
+      if (set && set.then) set.then(r => {
+        const impact = $('gameModeImpact');
+        if (impact && r && r.message) impact.textContent = r.message;
+      }).catch(() => {});
+    } else if (P.gameMode) {
       const impact = $('gameModeImpact');
       if (impact) impact.textContent = 'Game Mode enabled. Roblox priority set to HIGH; trimming background apps…';
       const cp = clickApi('game_mode_cleanup_fields');
@@ -1309,14 +1362,24 @@ function afterSwitch(key) {
     refreshMemory();
     syncGameMode();
     const homeStatus = $('gmHomeStatus');
-    if (homeStatus) homeStatus.textContent = P.gameMode ? 'On. Roblox gets the CPU first.' : 'Off. Turn it on before you queue.';
+    if (homeStatus) homeStatus.textContent = P.gameMode ? GAME_MODE_ON : 'Off. Turn it on before you queue.';
   }
   if (key === 'priority') {
     if (P.gameMode) clickApi('set_process_priority', 'RobloxPlayerBeta.exe', P.priority);
   }
   if (key === 'macOn') { /* switch already updated in place */ }
   if (key === 'compact') { applyCompact(); renderDock(false); }
-  if (key === 'socd') { clickApi('socd_set_enabled', V.socd); }
+  if (key === 'socd') {
+    const p = clickApi('socd_set_enabled', V.socd);
+    if (p && p.then) p.then(r => {
+      if (!r || r.ok || !V.socd) return;
+      /* The hook did not start: show that instead of a switch that lies. */
+      V.socd = false;
+      if (r.message) toast(r.message);
+      permissionCall('permission_request');
+      renderPage(false);
+    }).catch(() => {});
+  }
   if (key === 'raw' || key === 'accel') { trackingSet(); }
   if (key === 'lowGfx') { requestFflags(); }
   if (key === 'run') { /* handled by toggleRun */ }
@@ -1538,7 +1601,7 @@ setInterval(() => { if (M.tab === 'performance') refreshMemory(); }, 5000);
 setInterval(() => { if (M.tab === 'performance') refreshRobloxStatus(); }, 3000);
 
 /* ============================== Events ============================== */
-const CLICKABLE = '[data-tab],[data-go],[data-win],[data-status],[data-toggle-run],[data-opt],[data-switch],[data-bind],[data-macrosel],[data-endproc],[data-action],[data-hist],[data-music],[data-feature],[data-prof-new],[data-prof-export],[data-prof-import],[data-prof-apply],[data-prof-delete],[data-reset],[data-check],[data-gen],[data-macquick],[data-trim],[data-socdadd],[data-socdcapture],[data-socdremove],[data-fflags],[data-openrbx],[data-choosebg],[data-backup],[data-opendata],[data-trkrestore],[data-launch]';
+const CLICKABLE = '[data-permission],[data-tab],[data-go],[data-win],[data-status],[data-toggle-run],[data-opt],[data-switch],[data-bind],[data-macrosel],[data-endproc],[data-action],[data-hist],[data-music],[data-feature],[data-prof-new],[data-prof-export],[data-prof-import],[data-prof-apply],[data-prof-delete],[data-reset],[data-check],[data-gen],[data-macquick],[data-trim],[data-socdadd],[data-socdcapture],[data-socdremove],[data-fflags],[data-openrbx],[data-choosebg],[data-backup],[data-opendata],[data-trkrestore],[data-launch]';
 
 document.addEventListener('click', e => {
   const el = e.target.closest(CLICKABLE);
@@ -1630,8 +1693,8 @@ document.addEventListener('click', e => {
     const idx = +d.endproc;
     const pr = P.procs[idx];
     if (pr && pr.pid) {
-      const p = clickApi('process_action', pr.pid, 'end');
-      if (p && p.then) p.then(() => { refreshProcesses(); });
+      const p = clickApi('process_action', pr.pid, 'kill');
+      if (p && p.then) p.then(r => { if (r && r.message) toast(r.message); setTimeout(refreshProcesses, 400); });
     } else {
       P.procs.splice(idx, 1); renderPage(false);
     }
@@ -1734,6 +1797,7 @@ document.addEventListener('click', e => {
     if (p && p.then) p.then(r => { if (r && r.ok) { loadConfig(); toast('Restored'); } });
     return;
   }
+  if (d.permission !== undefined) { permissionCall('permission_request'); return; }
   if (d.launch !== undefined) {
     clickApi('launch_game', 'uri', 'roblox://');
     return;
@@ -1923,7 +1987,7 @@ function refreshProcesses() {
   const p = clickApi('list_processes');
   if (p && p.then) p.then(r => {
     if (r && Array.isArray(r.items)) {
-      P.procs = r.items.map(it => ({ name: it.name, mb: Math.round((it.mem || 0) / 1048576), pid: it.pid, game: /roblox/i.test(it.name) }));
+      P.procs = r.items.map(it => ({ name: it.name, mb: Math.round(it.mb || 0), pid: it.pid, locked: !!it.protected, game: /roblox/i.test(it.name) }));
       if (M.tab === 'performance') renderPage(false);
     }
   });
@@ -1936,6 +2000,7 @@ function vkOf(e) {
   if (/^F([1-9]|1[0-2])$/.test(c)) return 0x70 + Number(c.slice(1)) - 1;
   const map = {
     Space: 0x20, Tab: 0x09, Enter: 0x0D, Escape: 0x1B, Backspace: 0x08,
+    MetaLeft: 0x5B, MetaRight: 0x5B,
     ShiftLeft: 0x10, ShiftRight: 0x10, ControlLeft: 0x11, ControlRight: 0x11, AltLeft: 0x12, AltRight: 0x12,
     ArrowLeft: 0x25, ArrowUp: 0x26, ArrowRight: 0x27, ArrowDown: 0x28,
     Insert: 0x2D, Delete: 0x2E, Home: 0x24, End: 0x23, PageUp: 0x21, PageDown: 0x22,
@@ -1962,6 +2027,9 @@ function vkLabel(e) {
   if (vk === 0x10) return 'Shift';
   if (vk === 0x11) return 'Ctrl';
   if (vk === 0x12) return 'Alt';
+  if (vk === 0x5B) return 'Cmd';
+  /* Option turns letters into symbols on a Mac, so name the key and not the character. */
+  if (IS_MAC && /^(Key|Digit)/.test(e.code || '')) return e.code.slice(-1);
   return keyName(e);
 }
 function paintRecPill() {
@@ -2406,6 +2474,7 @@ function init() {
   applyLook();
   renderAll({ animate: true });
   loadConfig();
+  permissionCall('permission_status');
   window.addEventListener('pywebviewready', loadConfig);
   setTimeout(loadConfig, 400);
   requestAnimationFrame(frame);
