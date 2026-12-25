@@ -9,23 +9,31 @@ mod fflags;
 mod keys;
 mod launcher;
 mod macros;
+#[cfg_attr(windows, path = "windows/mouse.rs")]
 #[cfg_attr(target_os = "macos", path = "macos/mouse.rs")]
 mod mouse;
 mod paths;
 #[cfg(windows)]
+#[path = "windows/powershell.rs"]
 mod powershell;
+#[cfg_attr(windows, path = "windows/procs.rs")]
 #[cfg_attr(target_os = "macos", path = "macos/procs.rs")]
 mod procs;
 mod profiles;
 mod socd;
+#[cfg_attr(windows, path = "windows/startup.rs")]
 #[cfg_attr(target_os = "macos", path = "macos/startup.rs")]
 mod startup;
+#[cfg_attr(windows, path = "windows/system.rs")]
 #[cfg_attr(target_os = "macos", path = "macos/system.rs")]
 mod system;
+#[cfg_attr(windows, path = "windows/timer.rs")]
 #[cfg_attr(target_os = "macos", path = "macos/timer.rs")]
 mod timer;
+#[cfg_attr(windows, path = "windows/tweaks.rs")]
 #[cfg_attr(target_os = "macos", path = "macos/tweaks.rs")]
 mod tweaks;
+#[cfg_attr(windows, path = "windows/win.rs")]
 #[cfg_attr(target_os = "macos", path = "macos/win.rs")]
 mod win;
 
