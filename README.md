@@ -1,87 +1,72 @@
-<h1><img src="assets/astra-256.png" width="40" alt="Astra logo"> Astra</h1>
+<p align="center">
+  <img src="docs/images/banner.webp" alt="Astra. Every click, right on time.">
+</p>
 
-Astra is an open source autoclicker for Roblox BedWars. It is a small desktop app for Windows and macOS. The code is public so anyone can read it. There is no hidden code. It is not malware.
+<p align="center">
+  An open source autoclicker for Roblox BedWars, on Windows and macOS.
+</p>
 
-## Screenshot
+<p align="center">
+  <a href="https://github.com/eimacon-gtb/astra/actions/workflows/ci.yml"><img src="https://github.com/eimacon-gtb/astra/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+</p>
 
-![Astra home page](assets/screenshot.png)
+## Download
 
-## Features
+| System | File | Notes |
+| --- | --- | --- |
+| Windows | [AstraSetup.exe](https://github.com/eimacon-gtb/astra/releases/latest/download/AstraSetup.exe) | Installs for your user only, without administrator rights |
+| Windows, no install | [Astra.exe](https://github.com/eimacon-gtb/astra/releases/latest/download/Astra.exe) | Runs from anywhere |
+| macOS 11 or later | [Astra-macOS.dmg](https://github.com/eimacon-gtb/astra/releases/latest/download/Astra-macOS.dmg) | Apple silicon and Intel |
 
-- Autoclicker with adjustable CPS, duty cycle, jitter, and modes.
-- Movement tools, including SOCD and raw input.
-- Performance tweaks, such as FPS cap, low graphics, and high priority.
-- Macros.
-- Music player.
-- Gen tool.
-- Settings for profiles and startup.
+The files are not signed by a registered publisher yet, so Windows or macOS may warn you the first time. See the [Windows](docs/windows.md) and [Mac](docs/macos.md) guides. On a Mac, Astra also needs your permission before it can click.
 
-## Install on a Mac
+## Quick start
 
-Works on Apple silicon and Intel, macOS 11 or later.
+1. Open Astra and choose your clicks per second (CPS) in the **Autoclicker** tab.
+2. Press `F6` to start, and `F6` again to stop.
+3. Press `F8` at any time to stop at once.
 
-1. Open `Astra-macOS.dmg` and drag Astra to Applications.
-2. Open Astra. If macOS blocks a build that is not notarized, go to System Settings > Privacy & Security and choose **Open Anyway**.
-3. Press **Open Settings** in Astra and allow it to control your Mac. The setting is **Accessibility**, or **System & App Protection Override** on macOS 27.3 and later. macOS ignores every click Astra sends until this is on.
+You can change both keys. On a Mac keyboard, hold `fn` for F1 to F12.
 
-On a Mac keyboard, hold `fn` for F1 to F12, or pick other keys in the Autoclicker tab. After updating a build that is not signed with a Developer ID, remove Astra from that list and add it again.
+## What it does
 
-### What differs on macOS
+- **Autoclicker:** up to 100 CPS, or 400 if you raise the limit in Settings. Set how long each click is held, the left, right or middle button, and whether the key toggles or is held.
+- **Gen:** rolls a random CPS and hold time inside a range you set.
+- **Movement:** SOCD for A/D, W/S and your own key pairs, so holding both no longer stops you. Also mouse sensitivity and acceleration.
+- **Macros:** one hotkey each for the Davey, Taliyah and Lumen kits.
+- **Tweaks:** Game Mode, Roblox graphics flags, a DNS speed check and a cleaner. Windows has more of these than macOS.
+- **Profiles:** save your settings under a name and switch between them.
 
-| Feature | macOS |
-| --- | --- |
-| Autoclicker, Gen, SOCD, macros, profiles, DNS check | Same as Windows |
-| Game Mode | Pauses chat and music apps and keeps the display awake. macOS does not let an app raise Roblox's priority or trim memory. |
-| Mouse settings | Acceleration on or off, and tracking speed while it is on |
-| Windows tweaks | Replaced by "Keep the display awake" |
+The Music tab is a placeholder. The player is not ready yet.
 
-Roblox only accepts FastFlags on its own allowlist. The FPS cap flag is not on it, so the FPS cap option may do nothing on either platform.
+<table>
+  <tr>
+    <td><img src="docs/images/home.webp" alt="Home tab with the clicker, Game Mode and macros"></td>
+    <td><img src="docs/images/clicker.webp" alt="Autoclicker tab running at 12 CPS"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/movement.webp" alt="Movement tab with SOCD turned on"></td>
+    <td><img src="docs/images/macros.webp" alt="Macros tab with the three kit macros"></td>
+  </tr>
+</table>
 
-## Build
+## Is it safe?
 
-You need [Rust](https://rustup.rs).
+You can read every line of the app here, and [build it yourself](docs/building.md). The files in each release are built from this repository by [GitHub Actions](.github/workflows/ci.yml).
 
-**Windows**
+Astra has no accounts, ads or telemetry. The DNS check pings public DNS servers, and that is the only network traffic Astra's own code creates. Settings stay on your computer.
 
-```
-cargo build --release
-```
+Autoclickers and macros can break a game's rules and get an account banned. Check the rules before you use one.
 
-The app is `target\release\Astra.exe`. The installer has the app inside it, so build it second:
+## Guides
 
-```
-mkdir dist
-copy target\release\Astra.exe dist\
-cargo build --release --features installer --bin AstraSetup
-```
+- [Windows: install, settings and what the tweaks change](docs/windows.md)
+- [macOS: install, permission and differences](docs/macos.md)
+- [Build, test and release](docs/building.md)
+- [Contribute](CONTRIBUTING.md)
 
-**macOS**
+Found a bug or have an idea? [Open an issue](https://github.com/eimacon-gtb/astra/issues/new/choose).
 
-```
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
-packaging/macos/package.sh
-```
-
-This makes `dist/Astra.app` and `dist/Astra-macOS.dmg`. The top of the script lists the settings for Developer ID signing and notarization.
-
-## Test
-
-```
-cargo test --bin Astra
-```
-
-On a Mac, `cargo test --bin Astra -- --ignored --test-threads=1` also sends real clicks and keys. The terminal needs the same permission as Astra.
-
-## Release
-
-Push a tag such as `v0.2.0`. GitHub Actions tests and builds both platforms and opens a draft release with the files. To sign the Mac build, add these repository secrets: `MACOS_CERTIFICATE_P12` (base64), `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGN_IDENTITY`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD`.
-
-Prebuilt builds are available in our Discord server. If you think those builds have malware, you can build your own from this source code.
-
-## Open source
-
-All code is in this repo. You can read every line. Nothing is hidden. If you find a bug, open an issue.
-
-## Disclaimer
+---
 
 Not affiliated with Roblox Corporation.
