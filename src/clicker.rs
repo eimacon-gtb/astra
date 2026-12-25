@@ -74,7 +74,7 @@ impl Engine {
         if let Some(v) = cfg.get("accuracyMode").and_then(|x| x.as_str()) {
             let ultimate = v.eq_ignore_ascii_case("ultimate");
             if ultimate && !s.timer_held {
-                /* Ultimate keeps the 1 ms multimedia timer for the app's lifetime (like Nile v4). */
+                /* Ultimate keeps the 1 ms multimedia timer for the app's lifetime. */
                 win::time_begin_period();
                 s.timer_held = true;
             } else if !ultimate && s.timer_held {

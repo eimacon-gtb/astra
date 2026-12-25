@@ -1,4 +1,4 @@
-//! Mouse tracking helper — port of Nile V4, adapted to Astra's UI fields.
+//! Mouse tracking helper — reads and sets the system pointer settings.
 
 use serde_json::{json, Value};
 use windows_sys::Win32::UI::WindowsAndMessaging::SystemParametersInfoW;

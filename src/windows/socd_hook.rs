@@ -166,7 +166,7 @@ fn hook_thread(ticket: u64) {
             active_flag().store(false, Ordering::SeqCst);
             hook_thread_id().store(0, Ordering::SeqCst);
         }
-        eprintln!("[Nile SOCD] SetWindowsHookExW failed; SOCD stays off.");
+        eprintln!("[Astra SOCD] SetWindowsHookExW failed; SOCD stays off.");
         return;
     }
 
@@ -179,8 +179,8 @@ fn hook_thread(ticket: u64) {
         unsafe { UnhookWindowsHookEx(hook) };
         return;
     }
-    if std::env::var_os("NILE_DEBUG").is_some() {
-        eprintln!("[Nile SOCD] keyboard hook installed (thread {tid})");
+    if std::env::var_os("ASTRA_DEBUG").is_some() {
+        eprintln!("[Astra SOCD] keyboard hook installed (thread {tid})");
     }
 
     // Drain the thread queue. The hook is only serviced while this loop runs,
@@ -221,7 +221,7 @@ pub(super) fn start(pairs: Vec<(i32, i32, bool)>) -> bool {
 
     let ticket = generation().fetch_add(1, Ordering::SeqCst) + 1;
     if std::thread::Builder::new()
-        .name("nile-socd-hook".into())
+        .name("astra-socd-hook".into())
         .spawn(move || hook_thread(ticket))
         .is_err()
     {
