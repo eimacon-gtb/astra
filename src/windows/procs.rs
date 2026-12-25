@@ -2,7 +2,7 @@
 //! actions Game Mode uses (trim, pause, priority) plus an explicit kill.
 //!
 //! Safety rules, all enforced here rather than in the page:
-//!   * pid 0 and 4 are never touched, nor is Nile itself;
+//!   * pid 0 and 4 are never touched, nor is Astra itself;
 //!   * Windows-critical images (the list Game Mode already protects) are
 //!     reported as protected, and the page cannot act on them;
 //!   * every action re-resolves the pid to a name first, so a recycled pid

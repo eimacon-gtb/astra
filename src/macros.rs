@@ -7,7 +7,7 @@
 //! * Lumen  — hold left mouse for a sword-timed interval, repeating.
 //!
 //! The page owns the settings (hotkey, toggle/hold, enabled, Lumen stage and
-//! delays); they live in `config.nile` under `macros`. This module mirrors them
+//! delays); they live in `config.astra` under `macros`. This module mirrors them
 //! in memory so the worker thread never has to take the config lock, and it is
 //! the only place that synthesises input for them.
 //!

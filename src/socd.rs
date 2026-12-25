@@ -236,7 +236,7 @@ fn resolve(filter: &mut Filter, vk: i32, is_down: bool) -> Action {
 
     // Nothing of ours is holding this pair, so the release is still the other
     // app's to see: filtering started while the key was already down (turning
-    // SOCD on mid-move, or Nile starting with a key held). Swallowing it left
+    // SOCD on mid-move, or Astra starting with a key held). Swallowing it left
     // the game holding a direction that nothing would ever release, which is the
     // "key stays stuck until I tap it again" bug.
     if !is_down && current.is_none() {
@@ -637,8 +637,8 @@ mod tests {
     }
 
     #[test]
-    fn a_release_nile_never_pressed_passes_through() {
-        // Filtering turned on while A was already down: Nile holds nothing for
+    fn a_release_astra_never_pressed_passes_through() {
+        // Filtering turned on while A was already down: Astra holds nothing for
         // this pair, so the release belongs to the app. Swallowing it here is
         // what left the game stuck holding the direction.
         let mut f = test_filter(true);
@@ -648,7 +648,7 @@ mod tests {
 
     #[test]
     fn a_stale_release_after_swallowing_still_passes() {
-        // Both directions were pressed and released through Nile; nothing is
+        // Both directions were pressed and released through Astra; nothing is
         // held, so a stray release is passed on rather than eaten.
         let mut f = test_filter(true);
         resolve(&mut f, A, true);

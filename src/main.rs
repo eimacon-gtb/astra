@@ -67,7 +67,7 @@ const SHIM: &str = r#"
   if (!window.ipc && window.chrome && window.chrome.webview) { window.ipc = { postMessage: function(s){ window.chrome.webview.postMessage(s); } }; }
   var pending = new Map();
   var seq = 0;
-  window.__nileReply = function (id, json) {
+  window.__astraReply = function (id, json) {
     var resolve = pending.get(id);
     if (!resolve) return;
     pending.delete(id);
@@ -334,7 +334,7 @@ fn main() {
         *control_flow = ControlFlow::Wait;
         match event {
             Event::UserEvent(UserEvent::Reply { id, payload }) => {
-                let script = format!("window.__nileReply({id}, {});", serde_json::to_string(&payload).unwrap_or_else(|_| "null".into()));
+                let script = format!("window.__astraReply({id}, {});", serde_json::to_string(&payload).unwrap_or_else(|_| "null".into()));
                 let _ = webview.evaluate_script(&script);
             }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {

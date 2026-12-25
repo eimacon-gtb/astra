@@ -1,4 +1,4 @@
-//! System layer — ported from Nile V4.
+//! System layer.
 
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -55,7 +55,7 @@ const RAM_PROTECTED: [&str; 27] = [
     "runtimebroker.exe",
     "securityhealthservice.exe",
     "securityhealthsystray.exe",
-    "niletools.exe",
+    "astra.exe",
     "python.exe",
     "pythonw.exe",
 ];
