@@ -16,7 +16,14 @@ use std::sync::Mutex;
 
 use serde_json::{json, Value};
 
+#[cfg(windows)]
 use crate::powershell;
+
+#[cfg(target_os = "macos")]
+#[path = "macos/dns.rs"]
+mod platform;
+#[cfg(target_os = "macos")]
+use platform::{ping, read_adapter, set_servers};
 
 const PROVIDERS: [(&str, [&str; 2]); 11] = [
     ("Cloudflare", ["1.1.1.1", "1.0.0.1"]),
@@ -59,6 +66,7 @@ struct Adapter {
     dhcp: bool,
 }
 
+#[cfg(windows)]
 fn read_adapter() -> Adapter {
     // The default route decides which adapter actually carries traffic; the
     // fallbacks keep this working on unusual network setups.
@@ -326,12 +334,32 @@ pub fn remove_custom(config: &Mutex<Value>, ip: &str) -> Value {
 /// well, the number is the real fraction of the probes this endpoint answered.
 const PROBES: u32 = 30;
 /// Per-probe reply timeout.
+#[cfg(windows)]
 const PROBE_TIMEOUT_MS: u32 = 400;
 /// Stop early once an endpoint has clearly stopped answering, so an unreachable
 /// DNS server still costs about the same as the old four long timeouts.
+#[cfg(windows)]
 const GIVE_UP_AFTER: u32 = 5;
 
+/// Point the adapter at `servers`, or back at DHCP when `None`. Asks for
+/// administrator approval.
+#[cfg(windows)]
+fn set_servers(index: u32, _adapter: &str, servers: Option<&[String]>) -> (bool, String) {
+    let target = match servers {
+        None => "-ResetServerAddresses".to_string(),
+        Some(ips) => {
+            let list = ips.iter().map(|ip| format!("'{ip}'")).collect::<Vec<_>>().join(",");
+            format!("-ServerAddresses @({list})")
+        }
+    };
+    let script = format!(
+        "$ErrorActionPreference=\"Stop\"; Set-DnsClientServerAddress -InterfaceIndex {index} {target}"
+    );
+    powershell::run(&script, true, std::time::Duration::from_secs(25))
+}
+
 /// ICMP echoes: `(avg_ms, best_ms, loss_pct, sent, received)`.
+#[cfg(windows)]
 fn ping(ip: &str) -> (Option<f64>, Option<f64>, f64, u32, u32) {
     use windows_sys::Win32::NetworkManagement::IpHelper::{
         IcmpCloseHandle, IcmpCreateFile, IcmpSendEcho, ICMP_ECHO_REPLY,
@@ -565,20 +593,11 @@ pub fn apply(config: &Mutex<Value>, addresses: &[String]) -> Value {
     if !saved {
         return json!({
             "ok": false,
-            "message": "Could not save the original/previous DNS settings to config.nile, so no changes were made.",
+            "message": "Could not save the original/previous DNS settings to config.astra, so no changes were made.",
         });
     }
 
-    let list = valid
-        .iter()
-        .map(|ip| format!("'{ip}'"))
-        .collect::<Vec<_>>()
-        .join(",");
-    let script = format!(
-        "$ErrorActionPreference=\"Stop\"; Set-DnsClientServerAddress -InterfaceIndex {index} -ServerAddresses @({list})"
-    );
-
-    let (ok, output) = powershell::run(&script, true, std::time::Duration::from_secs(25));
+    let (ok, output) = set_servers(index, &adapter_name, Some(&valid));
 
     if let Ok(mut guard) = config.lock() {
         if ok {
@@ -599,7 +618,7 @@ pub fn apply(config: &Mutex<Value>, addresses: &[String]) -> Value {
         json!({
             "ok": false,
             "message": format!(
-                "DNS was not changed. Your previous DNS snapshot was saved. Approve the Windows administrator prompt if shown, then try again. {}",
+                "DNS was not changed. Your previous DNS snapshot was saved. Approve the administrator prompt if shown, then try again. {}",
                 truncate(&output, 180)
             ),
         })
@@ -619,30 +638,23 @@ pub fn restore(config: &Mutex<Value>) -> Value {
     };
     let index = index as u32;
 
-    let script = if previous["dhcp"].as_bool().unwrap_or(false) {
-        format!("$ErrorActionPreference=\"Stop\"; Set-DnsClientServerAddress -InterfaceIndex {index} -ResetServerAddresses")
+    let ips: Vec<String> = previous["addresses"]
+        .as_array()
+        .map(|a| a.iter().filter_map(parse_ip).collect())
+        .unwrap_or_default();
+    let servers = if previous["dhcp"].as_bool().unwrap_or(false) {
+        None
+    } else if ips.is_empty() {
+        return json!({
+            "ok": false,
+            "message": "Previous static DNS addresses were not available to restore.",
+        });
     } else {
-        let ips: Vec<String> = previous["addresses"]
-            .as_array()
-            .map(|a| a.iter().filter_map(parse_ip).collect())
-            .unwrap_or_default();
-        if ips.is_empty() {
-            return json!({
-                "ok": false,
-                "message": "Previous static DNS addresses were not available to restore.",
-            });
-        }
-        let list = ips
-            .iter()
-            .map(|ip| format!("'{ip}'"))
-            .collect::<Vec<_>>()
-            .join(",");
-        format!(
-            "$ErrorActionPreference=\"Stop\"; Set-DnsClientServerAddress -InterfaceIndex {index} -ServerAddresses @({list})"
-        )
+        Some(ips.as_slice())
     };
 
-    let (ok, output) = powershell::run(&script, true, std::time::Duration::from_secs(25));
+    let adapter = previous["adapter"].as_str().unwrap_or_default();
+    let (ok, output) = set_servers(index, adapter, servers);
     if ok {
         if let Ok(mut guard) = config.lock() {
             let node = ensure_dns_node(&mut guard);
@@ -655,7 +667,7 @@ pub fn restore(config: &Mutex<Value>) -> Value {
         json!({
             "ok": false,
             "message": format!(
-                "Could not restore DNS. Approve the Windows administrator prompt if shown, then try again. {}",
+                "Could not restore DNS. Approve the administrator prompt if shown, then try again. {}",
                 truncate(&output, 180)
             ),
         })

@@ -1,6 +1,8 @@
 use crate::clicker::{Engine, Stats};
 use crate::config;
 use crate::dns;
+use crate::fflags;
+use crate::keys;
 use crate::launcher;
 use crate::macros;
 use crate::mouse;
@@ -13,18 +15,25 @@ use crate::tweaks;
 use crate::win;
 use serde_json::json;
 use serde_json::Value;
+#[cfg(windows)]
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub struct AppState {
     pub engine: Arc<Engine>,
+    #[cfg(windows)]
     pub hwnd: AtomicIsize,
     pub config: Arc<Mutex<Value>>,
 }
 
 impl AppState {
     pub fn new(engine: Arc<Engine>, config: Arc<Mutex<Value>>) -> Self {
-        Self { engine, hwnd: AtomicIsize::new(0), config }
+        Self {
+            engine,
+            #[cfg(windows)]
+            hwnd: AtomicIsize::new(0),
+            config,
+        }
     }
 }
 
@@ -40,11 +49,23 @@ pub fn handle_ipc(
     let args = v.get("args").cloned().unwrap_or(serde_json::Value::Array(vec![]));
 
     let reply = match method {
+        #[cfg(target_os = "macos")]
+        "minimize" => json!(proxy.send_event(crate::UserEvent::Minimize).is_ok()),
+        #[cfg(target_os = "macos")]
+        "close" => json!(proxy.send_event(crate::UserEvent::Close).is_ok()),
+        #[cfg(target_os = "macos")]
+        "__drag" => json!(proxy.send_event(crate::UserEvent::Drag).is_ok()),
+        #[cfg(target_os = "macos")]
+        "permission_status" => crate::permissions::status(),
+        #[cfg(target_os = "macos")]
+        "permission_request" => crate::permissions::request(),
+        #[cfg(windows)]
         "minimize" => {
             let h = state.hwnd.load(Ordering::Relaxed);
             win::minimize(h);
             json!(true)
         }
+        #[cfg(windows)]
         "close" => {
             state.engine.stop();
             tweaks::shutdown();
@@ -58,6 +79,7 @@ pub fn handle_ipc(
             win::close_window(h);
             json!(true)
         }
+        #[cfg(windows)]
         "__drag" => {
             let h = state.hwnd.load(Ordering::Relaxed);
             win::start_drag(h);
@@ -141,7 +163,7 @@ pub fn handle_ipc(
             let _ = std::thread::Builder::new()
                 .name("astra-fflags".into())
                 .spawn(move || {
-                    let (ok, message, path) = system::apply_fflags(close, &opts);
+                    let (ok, message, path) = fflags::apply_fflags(close, &opts);
                     let payload = json!({
                         "ok": ok,
                         "message": message,
@@ -199,8 +221,8 @@ pub fn handle_ipc(
         // ---- config load/save ----
         "get_config" => {
             let cfg = state.config.lock().unwrap().clone();
-            let bind_label = cfg["autoclicker"]["keybind_vks"].as_array().map(|a| a.iter().filter_map(|v| v.as_i64()).map(|v| win::vk_name(v as i32).map(str::to_string).unwrap_or_else(|| format!("0x{v:x}"))).collect::<Vec<_>>().join(" + ")).unwrap_or_default();
-            let panic_label = cfg["autoclicker"]["panic_vks"].as_array().map(|a| a.iter().filter_map(|v| v.as_i64()).map(|v| win::vk_name(v as i32).map(str::to_string).unwrap_or_else(|| format!("0x{v:x}"))).collect::<Vec<_>>().join(" + ")).unwrap_or_default();
+            let bind_label = cfg["autoclicker"]["keybind_vks"].as_array().map(|a| a.iter().filter_map(|v| v.as_i64()).map(|v| keys::vk_name(v as i32).map(str::to_string).unwrap_or_else(|| format!("0x{v:x}"))).collect::<Vec<_>>().join(" + ")).unwrap_or_default();
+            let panic_label = cfg["autoclicker"]["panic_vks"].as_array().map(|a| a.iter().filter_map(|v| v.as_i64()).map(|v| keys::vk_name(v as i32).map(str::to_string).unwrap_or_else(|| format!("0x{v:x}"))).collect::<Vec<_>>().join(" + ")).unwrap_or_default();
             json!({
                 "config": cfg,
                 "labels": { "bind": bind_label, "panic": panic_label },
@@ -601,7 +623,10 @@ pub fn handle_ipc(
         "open_app_data_folder" => {
             let dir = crate::paths::app_data_dir();
             let _ = std::fs::create_dir_all(&dir);
+            #[cfg(windows)]
             let ok = std::process::Command::new("explorer.exe").arg(&dir).spawn().is_ok();
+            #[cfg(target_os = "macos")]
+            let ok = system::open_folder(&dir);
             json!({ "ok": ok, "path": dir.display().to_string() })
         }
 
