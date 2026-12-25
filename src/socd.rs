@@ -10,7 +10,7 @@
 //! *physical* events for configured keys, then every state transition is
 //! re-synthesised. Applications therefore always see exactly one direction
 //! held. The decision logic lives here; the hook itself is per platform, in
-//! `socd_hook_windows.rs` and `macos/socd_hook.rs`.
+//! `windows/socd_hook.rs` and `macos/socd_hook.rs`.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-#[cfg_attr(windows, path = "socd_hook_windows.rs")]
+#[cfg_attr(windows, path = "windows/socd_hook.rs")]
 #[cfg_attr(target_os = "macos", path = "macos/socd_hook.rs")]
 mod hook;
 
