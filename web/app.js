@@ -99,7 +99,7 @@ const tracks = [
 ];
 const kits = ['Davey', 'Taliyah', 'Lumen'];
 const MOUSE_NAMES = ['Left', 'Right', 'Middle'];
-/* Nile v4 Clicking accuracy modes: normal releases the timer when idle, ultimate holds the 1 ms timer. */
+/* Clicking accuracy modes: normal releases the timer when idle, ultimate holds the 1 ms timer. */
 const ACCURACY_DESC = {
   normal: 'Normal clicks, like speed auto. About 80% timing accuracy.',
   ultimate: 'Holds the 1 ms system timer for max accuracy. About 98% accuracy.',
@@ -1444,7 +1444,7 @@ function afterOpt(key) {
   saveConfig();
 }
 
-/* Gen roll / apply (Nile v4 style: flicker the slots, then land on the final CPS and CDC) */
+/* Gen roll / apply: flicker the slots, then land on the final CPS and CDC. */
 function pickCps() { return Math.round((G.lo + Math.random() * (Math.max(G.hi, G.lo + 0.01) - G.lo)) * 100) / 100; }
 /* CDC rolls inside the user's CDC range. */
 function pickCdc() { return randInt(G.cdcLo, G.cdcHi); }
@@ -1813,7 +1813,7 @@ function winCall(kind) {
   if (kind === 'close') window.close();
 }
 
-/* Autoclicker backend (clicker.py): same jobs as Nile's bridge commands. */
+/* Autoclicker backend: click settings and state go to the app through the bridge. */
 function clickApi(name, ...args) {
   const api = window.pywebview && window.pywebview.api;
   if (api && api[name]) {

@@ -1,6 +1,6 @@
 //! Saved setting bundles ("profiles") and the Roblox auto-switch rule.
 //!
-//! A profile is a snapshot of the parts of the config that describe *how Nile
+//! A profile is a snapshot of the parts of the config that describe *how Astra
 //! clicks and looks*: speed, duty cycle, trigger mode, accuracy mode, the
 //! keybind, the CPS ceiling and the theme. Everything else (tweaks, DNS, mouse
 //! tracking, launcher entries) is global, so applying a profile can never

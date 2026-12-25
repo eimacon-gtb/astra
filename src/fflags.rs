@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use crate::system;
 
-/// The FastFlag preset from Nile V4.
+/// The FastFlag preset.
 fn fflag_preset() -> serde_json::Value {
     serde_json::json!({
         "DFIntTaskSchedulerTargetFps": 240,

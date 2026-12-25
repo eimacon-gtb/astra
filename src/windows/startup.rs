@@ -143,7 +143,7 @@ pub fn registered_command() -> Option<String> {
 }
 
 fn exe_path() -> Result<std::path::PathBuf, String> {
-    std::env::current_exe().map_err(|e| format!("Could not locate NileV4.exe: {e}"))
+    std::env::current_exe().map_err(|e| format!("Could not locate Astra.exe: {e}"))
 }
 
 fn command_for(exe: &std::path::Path) -> String {
@@ -186,7 +186,7 @@ pub fn sync(cfg: &Value) {
     let wanted = cfg["startup"]["launch_at_login"].as_bool().unwrap_or(false);
     if wanted {
         if let Err(error) = enable() {
-            eprintln!("[Nile V4] {error}");
+            eprintln!("[Astra] {error}");
         }
         return;
     }
@@ -195,7 +195,7 @@ pub fn sync(cfg: &Value) {
     match registered_command() {
         Some(command) if same_target(&command, &exe) => {
             if let Err(error) = disable() {
-                eprintln!("[Nile V4] {error}");
+                eprintln!("[Astra] {error}");
             }
         }
         _ => {}
@@ -210,25 +210,25 @@ mod tests {
     #[test]
     fn commands_are_quoted_for_paths_with_spaces() {
         let command = command_for(Path::new(
-            r"C:\Users\First Last\AppData\Local\Programs\NileV4\NileV4.exe",
+            r"C:\Users\First Last\AppData\Local\Programs\Astra\Astra.exe",
         ));
         assert!(command.starts_with('"') && command.ends_with('"'));
     }
 
     #[test]
     fn quoted_and_unquoted_paths_match_case_insensitively() {
-        let exe = Path::new(r"C:\Apps\NileV4\NileV4.exe");
-        assert!(same_target(r#""C:\Apps\NileV4\NileV4.exe""#, exe));
-        assert!(same_target(r"C:\apps\nilev4\NILEV4.EXE", exe));
-        assert!(same_target(r#"  "C:/Apps/NileV4/NileV4.exe"  "#, exe));
+        let exe = Path::new(r"C:\Apps\Astra\Astra.exe");
+        assert!(same_target(r#""C:\Apps\Astra\Astra.exe""#, exe));
+        assert!(same_target(r"C:\apps\astra\ASTRA.EXE", exe));
+        assert!(same_target(r#"  "C:/Apps/Astra/Astra.exe"  "#, exe));
     }
 
     #[test]
     fn another_copy_is_not_this_copy() {
-        let exe = Path::new(r"C:\Apps\NileV4\NileV4.exe");
-        assert!(!same_target(r#""D:\Old\NileV4.exe""#, exe));
+        let exe = Path::new(r"C:\Apps\Astra\Astra.exe");
+        assert!(!same_target(r#""D:\Old\Astra.exe""#, exe));
         // An entry with arguments is not something this code wrote.
-        assert!(!same_target(r#""C:\Apps\NileV4\NileV4.exe" --restarted"#, exe));
+        assert!(!same_target(r#""C:\Apps\Astra\Astra.exe" --restarted"#, exe));
     }
 
     /// The real thing: write, read back and remove a value under the same key
@@ -236,11 +236,11 @@ mod tests {
     /// touch the entry the app manages.
     #[test]
     fn run_entry_round_trips() {
-        const PROBE: &str = "NileV4 SelfTest";
+        const PROBE: &str = "Astra SelfTest";
         let _ = delete_entry(PROBE);
         assert!(read_entry(PROBE).is_none(), "probe should start absent");
 
-        let command = r#""C:\Nowhere\NileV4.exe""#;
+        let command = r#""C:\Nowhere\Astra.exe""#;
         write_entry(PROBE, command).expect("write Run value");
         assert_eq!(read_entry(PROBE).as_deref(), Some(command));
 

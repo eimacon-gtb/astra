@@ -190,7 +190,7 @@ pub fn set_process_priority(name: &str, high: bool) -> bool {
     ok
 }
 
-/// Send one left-button transition (Nile compat).
+/// Send one left-button transition.
 pub fn send_left(is_down: bool) -> bool {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP};
     let flag = if is_down { MOUSEEVENTF_LEFTDOWN } else { MOUSEEVENTF_LEFTUP };
